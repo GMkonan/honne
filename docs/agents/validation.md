@@ -3,10 +3,11 @@
 Run validation from the repository root.
 
 ```yaml
-format: test -z "$(gofmt -l backend/*.go)" && (cd frontend && deno fmt --check src/ vite.config.ts vitest.config.ts)
-lint: (cd backend && go vet ./...) && (cd frontend && deno task lint)
+format: test -z "$(gofmt -l backend/*.go)" && (cd frontend && deno fmt --check src/ vite.config.ts vitest.config.ts) && deno fmt --check .github/release/package.json .github/release/*.mjs .github/release/test/*.mjs
+lint: (cd backend && go vet ./...) && (cd frontend && deno task lint) && deno lint .github/release/*.mjs .github/release/test/*.mjs
 typecheck: cd frontend && deno task typecheck
-test: (cd backend && go test -race ./...) && (cd frontend && deno task test)
+audit: npm --prefix .github/release audit
+test: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' && npm --prefix .github/release run check && (cd backend && go test -race ./...) && (cd frontend && deno task test)
 build: cd frontend && deno task build
 compose: docker compose config --quiet
 guidelines:
@@ -17,6 +18,20 @@ guidelines:
 ```
 
 ## Execution notes
+
+Use Node 26.14.0 (the CI pin; compatible Node 26 >=26.13 is required) for
+release-tooling commands. This does not change the Go/Deno application runtime.
+Install the release-only tooling with `npm --prefix .github/release ci
+--ignore-scripts --no-audit --no-fund` before its tests. Keep Node/npm out of
+the application runtime. Release tests use disposable local bare repositories
+and a recording `gh` stub, never GitHub/registry publication. They deliberately
+use `--test-isolation=none` and sequential execution: semantic-release's stdout
+capture otherwise interferes with Node's worker test-reporting protocol. Check
+the final test counts, not just whether a reporter printed some successes.
+Run the full `npm audit` without omission/severity filters; findings fail CI
+before planning/publication even while the publisher is disabled. The local
+tooling `.npmrc` only handles legacy plugin peer metadata; it does not turn off
+auditing. Keep that compatibility setting out of global or application config.
 
 Run full workspace and staged-snapshot frontend suites sequentially, not at the
 same time. Each suite already uses parallel workers; concurrent suites can exhaust
@@ -29,3 +44,7 @@ is itself followed by `||`: Bash can ignore errexit throughout that group. Run
 the group as an unconditionally executed command under `set -e`, or connect every
 required check with `&&`. Confirm individual test/build outcomes before claiming
 that validation passed.
+
+Do not use a bare `! command` as an assertion under `set -e`: Bash exempts
+negated commands from errexit. Use an explicit `if ...; then ...; exit 1; fi`
+when a matching check must stop validation or release publication.

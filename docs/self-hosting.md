@@ -39,6 +39,27 @@ docker compose down --volumes       # permanently deletes data
 
 Never use `docker compose down --volumes` unless deleting the collection is intentional.
 
+### Experimental pre-releases
+
+The development branch publishes numbered alphas, and `main` publishes numbered
+betas after validation. Versions such as `v0.6.0-alpha.1` and
+`v0.6.0-beta.1` are illustrative, not announcements. The earlier manually tagged
+`v0.6.0-canary.1` format is also supported. None replaces the stable Latest
+release used by the installation commands above. Choose an experimental
+version explicitly from its exact tag's release assets, not the `latest` URL.
+Each Compose pins both images to that same full version. An existing release
+Compose also embeds its version; changing `HONNE_VERSION` in `.env` alone does
+not switch it to another version. There are no moving `alpha`/`beta` image aliases.
+
+Publishing a prerelease does not update an installation. Before a separately
+approved personal update, retain the existing `.env`, volume, port, origin,
+provider/OAuth settings, and backups. Experimental versions may migrate data;
+returning to an older stable version may require matching pre-update data and
+must not silently discard edits made afterward. Follow
+[Update and roll back](#update-and-roll-back), and see
+[the release contract](development/releases.md) for publication details and the
+separately approved branch/bootstrap and dependency-audit prerequisites.
+
 ## Configuration
 
 ### Profile

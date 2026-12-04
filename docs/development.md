@@ -44,6 +44,17 @@ VITE_API_PROXY_URL=http://localhost:8091
 
 If the source Compose host port changes, update `HONNE_PORT`, `APP_ORIGIN`, and any configured AniList redirect URL together.
 
+## Release tooling
+
+The approved branch model is `dev` → numbered alphas and `main` → numbered
+betas, calculated by semantic-release after validation. `release` is the stable
+reference; stable publication remains an explicit version-tag operation. The
+earlier manual canary format remains supported, but is not the automated path.
+See [the release contract](development/releases.md) for bootstrap prerequisites,
+commit/merge conventions, dependency audit, publication approval, pinned assets,
+and recovery limits. Preparing or publishing images/releases does not update
+the feedback or personal installation.
+
 ## Validation
 
 Run from the repository root:
@@ -54,6 +65,9 @@ test -z "$(gofmt -l backend/*.go)"
 (cd backend && go vet ./...)
 (cd frontend && deno task lint)
 (cd frontend && deno task typecheck)
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+npm --prefix .github/release ci --ignore-scripts --no-audit --no-fund
+npm --prefix .github/release run check
 (cd backend && go test -race ./...)
 (cd frontend && deno task test)
 (cd frontend && deno task build)

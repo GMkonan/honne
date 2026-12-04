@@ -1,9 +1,15 @@
-name: Publish release
+name: Publish stable or canary release
 
 on:
   push:
     tags:
       - "v*.*.*"
+      - "!v*.*.*-alpha.*"
+      - "!v*.*.*-beta.*"
+
+concurrency:
+  group: honne-publication
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -11,14 +17,28 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.release.outputs.channel }}
     steps:
       - name: Check out source
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: Validate release tag and source branch
+        id: release
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          channel="$(python3 -B .github/scripts/release.py classify "$GITHUB_REF_NAME")"
+          case "$channel" in
+            channel=stable|channel=canary) ;;
+            *) echo "Alpha and beta releases must use the branch workflow" >&2; exit 1 ;;
+          esac
+          printf '%s\n' "$channel" >> "$GITHUB_OUTPUT"
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          if [[ "$channel" == "channel=stable" ]]; then
+            git fetch --no-tags origin release
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/release
+          fi
+      - name: Test release tooling
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: Set up Go
         uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
         with:
@@ -87,7 +107,7 @@ jobs:
           sbom: true
 
   publish-release:
-    needs: publish-images
+    needs: [validate, publish-images]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -96,35 +116,34 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: Create release assets
         run: |
-          mkdir release
-          python3 - "$GITHUB_REF_NAME" <<'PY'
-          from pathlib import Path
-          import sys
-
-          version = sys.argv[1]
-          compose = Path("deploy/compose.yaml").read_text()
-          marker = "${HONNE_VERSION:?Set HONNE_VERSION in .env}"
-          if compose.count(marker) != 2:
-              raise SystemExit("expected two version markers in release Compose")
-          Path("release/compose.yaml").write_text(compose.replace(marker, version))
-
-          environment = Path("deploy/.env.example").read_text().splitlines()
-          environment = [
-              line for line in environment
-              if line != "# Keep backend and frontend on the same immutable release tag."
-              and not line.startswith("HONNE_VERSION=")
-          ]
-          Path("release/env.example").write_text("\n".join(environment).lstrip() + "\n")
-          PY
-          ! grep -q 'HONNE_VERSION' release/compose.yaml
+          python3 -B .github/scripts/release.py assets "$GITHUB_REF_NAME"
+          if grep -q 'HONNE_VERSION' release/compose.yaml; then
+            echo "Unresolved release version in Compose" >&2
+            exit 1
+          fi
           grep -Fq "ghcr.io/gmkonan/honne-backend:$GITHUB_REF_NAME" release/compose.yaml
           grep -Fq "ghcr.io/gmkonan/honne-frontend:$GITHUB_REF_NAME" release/compose.yaml
           docker compose --env-file release/env.example -f release/compose.yaml config --quiet
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_CHANNEL: ${{ needs.validate.outputs.channel }}
         run: |
+          [[ "$(python3 -B .github/scripts/release.py classify "$GITHUB_REF_NAME")" == "channel=$RELEASE_CHANNEL" ]]
+          case "$RELEASE_CHANNEL" in
+            canary)
+              release_flags=(--prerelease --latest=false --notes "Experimental canary build; not a stable release. Back up your data and review the upgrade and rollback instructions before installing.")
+              ;;
+            stable)
+              release_flags=()
+              ;;
+            *)
+              echo "Unknown release channel" >&2
+              exit 1
+              ;;
+          esac
           gh release create "$GITHUB_REF_NAME" release/* \
             --verify-tag \
             --generate-notes \
-            --title "Honne $GITHUB_REF_NAME"
+            --title "Honne $GITHUB_REF_NAME" \
+            "${release_flags[@]}"
