@@ -1,0 +1,228 @@
+.personal-list-title-columns {
+  display: none;
+}
+.personal-list-titles {
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--surface);
+  list-style: none;
+}
+.personal-list-titles > li {
+  border-bottom: 1px solid var(--surface);
+}
+.personal-list-title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 16px 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.personal-list-title-row:focus-within {
+  background: var(--mantle);
+}
+.personal-list-title-identity {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.personal-list-title-identity:hover .personal-list-title-name {
+  color: var(--mauve);
+}
+.personal-list-title-cover {
+  position: relative;
+  display: grid;
+  flex: 0 0 48px;
+  place-items: center;
+  width: 48px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--base);
+  color: var(--muted);
+}
+.personal-list-title-cover .library-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.personal-list-title-cover .fallback-cover {
+  align-items: center;
+  justify-content: center;
+}
+.personal-list-title-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.personal-list-title-type {
+  color: var(--sapphire);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.personal-list-title-name {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.personal-list-title-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 12px;
+}
+.personal-list-title-status,
+.personal-list-title-progress {
+  display: grid;
+  grid-column: 1;
+  gap: 5px;
+  min-width: 0;
+  padding-left: 62px;
+  overflow-wrap: anywhere;
+}
+.personal-list-title-status {
+  grid-row: 2;
+}
+.personal-list-title-progress {
+  grid-row: 3;
+  color: var(--muted);
+}
+.personal-list-status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.personal-list-status-label > span {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mauve);
+}
+.personal-list-status-label.completed > span {
+  background: var(--green);
+}
+.personal-list-status-label.in_progress > span {
+  background: var(--blue);
+}
+.personal-list-status-label.paused > span {
+  background: var(--yellow);
+}
+.personal-list-status-label.dropped > span {
+  background: var(--red);
+}
+.personal-list-repeat-plan {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--muted);
+}
+.personal-list-repeat-plan svg {
+  flex-shrink: 0;
+}
+.personal-list-progress-track {
+  width: 110px;
+  max-width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface);
+}
+.personal-list-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+}
+.personal-list-title-rating {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+.personal-list-title-edit {
+  display: grid;
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  align-self: end;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--surface);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.personal-list-title-edit:hover {
+  border-color: var(--muted);
+  color: var(--text);
+}
+@media (min-width: 761px) {
+  .personal-list-title-columns,
+  .personal-list-title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 125px 150px 54px 40px;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 10px;
+  }
+  .personal-list-title-columns {
+    padding-top: 0;
+    padding-bottom: 12px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .personal-list-title-row:hover {
+    background: var(--mantle);
+  }
+  .personal-list-title-identity,
+  .personal-list-title-status,
+  .personal-list-title-progress,
+  .personal-list-title-rating,
+  .personal-list-title-edit {
+    grid-column: auto;
+    grid-row: auto;
+    align-self: center;
+  }
+  .personal-list-title-status,
+  .personal-list-title-progress {
+    padding-left: 0;
+  }
+  .personal-list-title-rating {
+    justify-content: flex-start;
+  }
+  .personal-list-title-cover {
+    flex-basis: 54px;
+    width: 54px;
+    height: 80px;
+  }
+}
+@media (min-width: 1051px) {
+  .personal-list-title-columns,
+  .personal-list-title-row {
+    grid-template-columns: minmax(0, 1fr) 150px 180px 68px 40px;
+    gap: 22px;
+    padding-inline: 14px;
+  }
+}

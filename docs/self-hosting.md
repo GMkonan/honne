@@ -106,6 +106,16 @@ APP_CONTACT_EMAIL=you@example.com
 
 The RAWG free plan requires attribution and active RAWG links wherever its data or images appear; Honne renders that attribution automatically. Provider secrets remain in the backend and are never sent to frontend code. See [AniList synchronization](anilist-sync.md) to configure authenticated list updates.
 
+### Optional community publishing
+
+The community hub is a separate, opt-in deployment, not a public endpoint on
+your private Library. Configure `PUBLIC_HUB_URL` with its HTTPS origin, then use
+**Settings → Community public profile** to choose and preview what is shared.
+No separate public signup/login is required. Keep `PUBLIC_HUB_ALLOW_HTTP=false`
+outside the explicit local demo. See [community operations](community.md) for
+invitations, recovery keys, image restrictions, takedown, and an isolated demo.
+
+
 ## Download a backup
 
 Use **Settings → Download backup** for a coherent JSON snapshot containing:
@@ -116,9 +126,14 @@ Use **Settings → Download backup** for a coherent JSON snapshot containing:
 - ordered favorites, independent 3×3 selections, the custom Library banner, and the profile picture;
 - persisted ID counters.
 
-The download intentionally excludes the AniList OAuth token. Reconnect AniList after restoring into a fresh installation.
+The download intentionally excludes AniList OAuth and community publication,
+invitation, and recovery credentials. Community settings and non-authorizing
+entry mappings restore paused; review consent and recover before publishing.
+Reconnect AniList after restoring into a fresh installation.
 
-For a complete operational backup, including the SQLite database and AniList authorization, stop the backend and copy its private data directory. Stopping first guarantees there is no active SQLite transaction. This copy contains a usable OAuth token and must be stored as a secret:
+For a complete operational backup, including SQLite and authorization, stop the
+backend and copy its private data directory. It contains live OAuth,
+publication, and recovery credentials and must be stored as a secret:
 
 ```bash
 mkdir -p backup
@@ -139,7 +154,7 @@ The normal restore path does not require container access:
 4. review the title, Activity, and AniList queue counts;
 5. confirm **Replace with this backup**.
 
-The backend accepts versioned Honne snapshots v1–v11 and the legacy array format, up to 32 MiB. It validates the entire file before enabling confirmation and replaces Library, Activity, ID counters, favorites, 3×3 selections, Library banner, profile picture, application preferences, and the AniList outbox in one SQLite transaction. A validation or persistence failure leaves the current state unchanged. A successful restore intentionally replaces it, so keep the pre-restore download until the result is verified. OAuth authorization is never imported; reconnect only the matching AniList account afterward.
+The backend accepts versioned Honne snapshots v1–v12 and the legacy array format, up to 32 MiB. It validates the entire file before enabling confirmation and replaces Library, Activity, ID counters, favorites, 3×3 selections, Library banner, profile picture, application preferences, and the AniList outbox in one SQLite transaction. A validation or persistence failure leaves the current state unchanged. Community publication is paused: imported credentials/jobs never become authority, and any unresolved destination operation is preserved for explicit reconciliation. Keep the pre-restore download until verified. OAuth authorization is never imported; reconnect only the matching AniList account afterward.
 
 ### From the data volume
 
@@ -181,7 +196,7 @@ After the containers are healthy, reload every open Honne tab so it uses the fro
 
 ### Roll back from a SQLite release
 
-Before switching to a JSON-only backend, use **Settings → Download backup** to preserve the latest SQLite state. The unchanged `/data/media.json` from the original migration does not contain post-migration writes. The current source exports JSON version 11: it can only be restored by a binary that explicitly supports that version. A `.json` extension does not make it compatible with an older release.
+Before switching to a JSON-only backend, use **Settings → Download backup** to preserve the latest SQLite state. The unchanged `/data/media.json` from the original migration does not contain post-migration writes. The current source exports JSON version 13: it can only be restored by a binary that explicitly supports that version. A `.json` extension does not make it compatible with an older release.
 
 For an older binary that cannot read the exported JSON version, use its matching pre-update backup or stopped-volume copy instead. This returns the collection to that recovery point; post-update changes remain only in the current backup and are not automatically converted. Stop the backend, preserve the complete data directory, move `honne.db` aside, restore the compatible snapshot as `/data/media.json`, and only then start the older image. Pending AniList jobs remain account-bound.
 
@@ -211,6 +226,34 @@ links are not redirected. Existing stores and older backups default to Overview;
 new backups include the saved choice. This upgrade also requires pre-update
 portable/volume backups and matching images for rollback. See
 [the start-page upgrade plan](development/start-page.md).
+
+The community update uses SQLite schema 7 and JSON 12, including private
+publication state even when the optional hub is disabled. Preserve a portable
+pre-update backup, a stopped-volume copy, and matching images before upgrading.
+Older images cannot read the new schema/portable contract; use matching
+pre-update data for rollback. Public hub state has an independent backup and
+removal history: see [the community recovery guide](community.md#backup-restore-and-rollback).
+
+The personal-list update uses SQLite schema 8 and JSON 13. Existing installations
+start with no personal lists; portable backups retain list metadata, ordered
+memberships, and the list-ID counter. Restoring an older backup removes current
+lists along with replacing the rest of the Library. Lists remain private and do
+not automatically publish through an enabled community profile. Before applying
+this update, retain a portable backup, stopped-volume copy, and matching old
+images. Rollback requires that pre-update data; older images cannot read the
+new schema or preserve newly created lists. See
+[the personal-list scope and compatibility plan](product/personal-lists.md).
+
+The independent list-sharing update uses **SQLite schema 9 / JSON 14**, with
+**hub schema 2**. Sharing remains off after migration and does not create a
+public profile. An operator-configured `PUBLIC_HUB_URL`, admission invitation,
+reviewed preview and explicit per-list consent are required before publication.
+Portable backups exclude writer/recovery credentials and list read links;
+restore pauses sharing but does not erase existing hub copies. Preserve matching
+pre-upgrade images and a stopped-volume backup for rollback. See the
+[sharing contract](product/list-sharing.md) and
+[migration/rollback validation](development/list-sharing-validation.md).
+
 
 Do not use the simple image-only rollback sequence for v0.1.0 either. Its Compose asset predates embedded image tags, and its backend cannot read the persistence-v5 snapshot written by v0.2.0. Before validating or starting v0.1.0:
 

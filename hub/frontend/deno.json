@@ -1,0 +1,12 @@
+{
+  "nodeModulesDir": "auto",
+  "tasks": {
+    "dev": "deno run -A npm:vite@8.2.0",
+    "build": "deno run -A npm:vite@8.2.0 build",
+    "preview": "deno run -A npm:vite@8.2.0 preview",
+    "lint": "deno lint",
+    "typecheck": "deno run -A npm:typescript@7.0.2/tsc --noEmit",
+    "test": "deno run -A npm:vitest@5.0.0 run",
+    "check": "deno task lint && deno task typecheck && deno task test && deno task build"
+  }
+}

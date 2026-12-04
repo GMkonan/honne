@@ -12,15 +12,21 @@ flowchart LR
     Legacy[media.json\nlegacy migration source]
     Auth[anilist-auth.json\nOAuth authorization]
     Providers[AniList · Kitsu · TMDB\nOpen Library · RAWG]
+    Community[Optional community Go API]
+    Public[Anonymous community React site]
+    HubStore[(Separate hub SQLite\nprofiles · verifiers · normalized assets)]
 
     Browser -->|same-origin /api| API
     API -->|single writer| Store
     Legacy -. first startup only .-> API
     API -->|optional metadata and sync| Providers
     API -->|separate secret state| Auth
+    API -. opt-in authenticated snapshots .-> Community
+    Public -->|same-origin public reads| Community
+    Community -->|atomic published projection| HubStore
 ```
 
-The frontend never opens persistence or contacts authenticated providers directly. The Go backend owns validation, IDs, transactions, provider credentials, and the AniList outbox.
+The private frontend never opens persistence or contacts authenticated providers directly. The private Go backend owns validation, IDs, transactions, provider credentials, and durable outboxes. The optional hub is a separate deployment/store; visitors never contact the private API or a cover provider. See [community operations](docs/community.md).
 
 ## SQLite model
 
@@ -72,6 +78,16 @@ erDiagram
         blob avatar_data
     }
 
+    APP_PREFERENCES {
+        integer singleton PK
+        text start_page
+    }
+
+    COMMUNITY_PUBLICATION {
+        integer singleton PK
+        text private_payload_json
+    }
+
     MEDIA ||--o| FAVORITES : "selected as"
     FAVORITES ||--o| TOP_NINE : "independently selected for 3x3"
     MEDIA ||--o{ SYNC_JOBS : "current item or tombstone reference"
@@ -89,6 +105,8 @@ erDiagram
 | `favorites` | Manual order for unique existing Library entries, without a nine-title product limit. |
 | `top_nine` | Independently ordered favorite subset, with at most nine per media type. Removing a favorite or Library entry cleans this subset in the same transaction. |
 | `library_appearance` | Singleton local customization. Stores an optional banner up to 8 MiB and profile picture up to 4 MiB as validated JPEG, PNG, WebP, or GIF data. |
+| `app_preferences` | Installation-wide initial page, independent of browser storage. |
+| `community_publication` | Private identity/policy, credentials, explicit public avatar, non-authorizing entry mappings, and durable coalesced publication work. Portable exports redact credentials/work and disarm the policy. |
 
 `media`, `sync_jobs`, and `activities` keep validated JSON payloads in the first SQLite model. This preserves the established backup contract and avoids scattering provider-specific fields across many nullable columns before their query needs are proven.
 
@@ -117,15 +135,15 @@ sequenceDiagram
     end
 ```
 
-A user-visible success is never returned before the SQLite commit. Library data, Activity, counters, favorites, independent 3×3 selections, appearance, application preferences, and AniList jobs share the same transaction and rollback boundary.
+A user-visible success is never returned before the SQLite commit. Library data, Activity, counters, favorites, independent 3×3 selections, appearance, preferences, AniList jobs, and affected community work share one transaction/rollback boundary. A lifecycle-managed publisher copies work under lock, prepares images/network I/O outside it, then revalidates binding/generation before acknowledgment. Private-only changes do not enqueue public work.
 
 ## JSON migration and restore
 
 ```mermaid
 flowchart TD
     Input[Legacy or backup JSON] --> Limit[Enforce 32 MiB limit]
-    Limit --> Decode[Strict decode\nlegacy array or versions 1–11]
-    Decode --> Validate[Validate IDs, references, counters,\nfavorites, top nine, appearance, preferences, and payloads]
+    Limit --> Decode[Strict decode\nlegacy array or versions 1–12]
+    Decode --> Validate[Validate IDs, references, counters,\nfavorites, top nine, appearance, preferences, and paused public policy]
     Validate --> Tx[Write new or replacement SQLite snapshot\nin one transaction]
     Tx --> Integrity[Integrity check and reopen]
     Integrity --> Ready[Use SQLite as operational source]
@@ -134,13 +152,13 @@ flowchart TD
     Tx -. failure .-> Unchanged
 ```
 
-Startup migration creates `honne.db` only when it does not exist and never changes `media.json`. Settings restore previews the same portable JSON format, requires explicit confirmation, waits for an in-flight AniList operation, and replaces the current snapshot transactionally. AniList OAuth authorization is deliberately excluded from portable backups.
+Startup migration creates `honne.db` only when absent and never changes `media.json`. Settings restore requires explicit confirmation and serializes against external operations. AniList OAuth and community publication/recovery/invitation credentials are excluded from portable backups. Imported community state is paused; any unresolved destination authority tuple is retained privately and requires explicit consent/reconciliation, never automatic replay.
 
 ## Backup projection
 
 ```mermaid
 flowchart LR
-    SQLite[(SQLite snapshot)] --> Export[Version 11 JSON]
+    SQLite[(Private SQLite snapshot)] --> Export[Version 12 JSON]
     Export --> Media[Library]
     Export --> Activity[Activity]
     Export --> Outbox[AniList outbox]
@@ -149,5 +167,6 @@ flowchart LR
     Export --> TopNine[Independent 3×3 order]
     Export --> Appearance[Custom banner and profile picture]
     Export --> Preferences[Installation start page]
-    Secret[OAuth token] -. excluded .-> Export
+    Export --> CommunityPolicy[Paused public policy · avatar · opaque-key salt]
+    Secret[OAuth · publication · recovery · invitation credentials\nand community replay state] -. excluded .-> Export
 ```

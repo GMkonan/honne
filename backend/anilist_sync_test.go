@@ -70,9 +70,16 @@ func TestLegacyStoreMigratesWithDurableCoalescedOutbox(t *testing.T) {
 	if len(reopened.items) != 1 || len(reopened.syncJobs) != 1 || reopened.nextID != 5 {
 		t.Fatalf("migration did not survive restart: %+v", reopened)
 	}
-	persisted, _ := os.ReadFile(path)
-	if !strings.Contains(string(persisted), `"version": 11`) {
-		t.Fatalf("expected versioned store, got %s", persisted)
+	persisted, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot persistedStore
+	if err := json.Unmarshal(persisted, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Version != persistedStoreVersion {
+		t.Fatalf("expected current store version %d, got %d", persistedStoreVersion, snapshot.Version)
 	}
 }
 

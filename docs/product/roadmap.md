@@ -1,6 +1,63 @@
 # Product roadmap
 
-This document records the owner's current priority order. It is a planning guide rather than a release commitment. Pushes, releases, deployments, and migration of the owner's production data require explicit authorization.
+This document records the owner's current focus and retained delivery backlog. It is a planning guide rather than a release commitment. Pushes, releases, deployments, and migration of the owner's production data require explicit authorization.
+
+## Owner follow-up (2026-12-04)
+
+After preparing the release channels, return to work that already has a source
+implementation before starting additional product features. Review the current
+state and choose the next coherent slice with the owner:
+
+- **Personal lists:** the private API/editor and D index exist locally. The
+  owner-selected horizontal rows (option 3) are implemented, validated and
+  available on the 7417 feedback frontend. Finish owner visual feedback and
+  coherent delivery rather than treating lists as an unimplemented idea.
+  See [the current list scope and delivery notes](personal-lists.md).
+- **Community:** the public-profile MVP and isolated demo exist locally. Evaluate
+  that implementation before expanding its social behavior or choosing hosting.
+  See [the implemented MVP](optional-public-profile.md).
+- **Existing UX refinements:** revisit the Overview, favorites/3×3,
+  personalization, Monthly Log, and editing backlog against actual source state.
+  Do not confuse pending polish/validation with missing functionality.
+
+This does not select a new order between those slices or authorize delivering
+all existing uncommitted work together. Release automation does not change
+collection visibility or authorize updating either owner installation.
+
+### Implemented slice: read-only list sharing
+
+The owner approved unlisted, read-only links for recipients without Honne or an
+account, and explicitly selected sharing **without a public-profile
+requirement**. Publish only the selected list, update it automatically under
+explicit consent, and support disabling or renewing its link. Domain setup and
+Internet deployment come later.
+
+The source implementation and isolated synthetic contract/migration/rollback
+rehearsals are complete. Ownership, consent, recovery and rollout boundaries are
+captured in [the implementation notes](list-sharing.md). Hosting and real-data
+publication remain unapproved; keep the personal release untouched and sharing
+disabled on the 7417 feedback instance.
+
+### Next delivery: documentation and guideline cleanup
+
+The owner selected documentation/guideline cleanup as the next delivery after
+integrating the list-sharing work. Review docs, AGENTS/module guidelines and
+agent instructions for redundant, obsolete or low-value content, then remove or
+consolidate deliberately. This records the selected priority; do not mix the
+cleanup itself into the current feature delivery.
+
+## Current focus (2026-11-13)
+
+The approved community MVP is implemented locally alongside personal lists and
+independent, read-only list sharing. See [community operations](../community.md),
+[the public-profile scope](optional-public-profile.md), and
+[the sharing contract](list-sharing.md). Hosting and publication remain
+separate owner decisions; this delivery does not activate sharing of owner data.
+
+## Earlier backlog context
+
+The sequence below is retained context, not a replacement for the selected
+next documentation/guideline-cleanup delivery above.
 
 ## 1. Stabilize and deliver the local persistence release
 

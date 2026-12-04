@@ -1,3 +1,5 @@
+import type { PublicProfileStatus } from "../publicProfileModel.ts";
+
 const baseMedia = {
   progress: 0,
   total: 0,
@@ -65,4 +67,27 @@ export const disconnectedAniList = {
   deleteOnLocalDelete: true,
   pending: 0,
   errors: 0,
+};
+
+export const unavailablePublicProfile: PublicProfileStatus = {
+  available: false,
+  hubUrl: "",
+  state: "disabled",
+  handleLocked: false,
+  pendingAction: "",
+  configuration: {
+    handle: "",
+    displayName: "",
+    bio: "",
+    scope: "selected",
+    selectedMediaIds: [],
+    shareStatus: false,
+    shareRating: false,
+    shareFavorites: false,
+  },
+  publicUrl: "",
+  lastPublishedAt: "",
+  lastError: "",
+  recoveryAvailable: false,
+  avatarUrl: "",
 };

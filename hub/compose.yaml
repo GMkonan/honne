@@ -1,0 +1,55 @@
+services:
+  hub-backend:
+    build:
+      context: ..
+      dockerfile: hub/backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      SQLITE_PATH: /data/hub.db
+      PUBLIC_ORIGIN: ${HUB_PUBLIC_ORIGIN:-http://localhost:17619}
+      PUBLIC_ALLOW_HTTP: ${HUB_ALLOW_HTTP:-false}
+      TRUSTED_PROXY_CIDRS: "${HUB_PROXY_IP:-172.30.174.2}/32"
+    volumes:
+      - hub-data:/data
+    expose:
+      - "8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      hub-proxy:
+        ipv4_address: ${HUB_API_IP:-172.30.174.3}
+
+  hub-frontend:
+    build:
+      context: ..
+      dockerfile: hub/frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      hub-backend:
+        condition: service_healthy
+    ports:
+      - "${HUB_PORT:-127.0.0.1:17619}:80"
+    volumes:
+      - type: bind
+        source: ${HUB_TRUSTED_PROXY_CONFIG:-./trusted-proxy.conf}
+        target: /etc/nginx/honne-trusted-proxy.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      hub-proxy:
+        ipv4_address: ${HUB_PROXY_IP:-172.30.174.2}
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  hub-data:
+
+networks:
+  hub-proxy:
+    ipam:
+      config:
+        - subnet: ${HUB_PROXY_SUBNET:-172.30.174.0/29}

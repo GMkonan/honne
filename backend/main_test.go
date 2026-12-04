@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -483,15 +484,11 @@ func TestLegacyMediaSnapshotLoadsWithoutExpandedMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	persisted, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(persisted), `"version": 11`) || !strings.Contains(string(persisted), `"playedOnPlatforms": []`) || !strings.Contains(string(persisted), `"catalogPlatforms": []`) {
-		t.Fatalf("v1 snapshot was not upgraded on write: %s", persisted)
-	}
-	if _, err := newStore(path); err != nil {
-		t.Fatalf("current snapshot did not reopen: %v", err)
+	reopened, err := newStore(path)
+	if err != nil || len(reopened.items) != 1 || reopened.items[0].Title != "Legacy" ||
+		reopened.items[0].Total != 12 || reopened.items[0].PlayedOnPlatforms == nil ||
+		reopened.items[0].CatalogPlatforms == nil || reopened.community != nil {
+		t.Fatalf("legacy media or private defaults changed after restart: store=%+v err=%v", reopened, err)
 	}
 
 	v2Path := filepath.Join(t.TempDir(), "media.json")
@@ -508,9 +505,9 @@ func TestLegacyMediaSnapshotLoadsWithoutExpandedMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v2Persisted, err := os.ReadFile(v2Path)
-	if err != nil || !strings.Contains(string(v2Persisted), `"version": 11`) {
-		t.Fatalf("v2 snapshot was not upgraded on write: data=%s err=%v", v2Persisted, err)
+	v2Reopened, err := newStore(v2Path)
+	if err != nil || v2Reopened.items[0].Title != "Older" || v2Reopened.items[0].Rating != 8 || v2Reopened.items[0].RepeatCount != 0 {
+		t.Fatalf("v2 media changed after restart: store=%+v err=%v", v2Reopened, err)
 	}
 }
 
@@ -526,9 +523,11 @@ func TestVersionThreeSnapshotMigratesToCurrentVersion(t *testing.T) {
 	store.mu.Lock()
 	err = store.persistLocked()
 	store.mu.Unlock()
-	data, readErr := os.ReadFile(path)
-	if err != nil || readErr != nil || !strings.Contains(string(data), `"version": 11`) || !strings.Contains(string(data), `"playedOnPlatforms": []`) || !strings.Contains(string(data), `"catalogPlatforms": []`) {
-		t.Fatalf("v3 snapshot was not rewritten as the current version: data=%s persistErr=%v readErr=%v", data, err, readErr)
+	reopened, readErr := newStore(path)
+	if err != nil || readErr != nil || reopened.items[0].Title != "Before games" ||
+		reopened.items[0].PlaytimeMinutes != 0 || reopened.items[0].PlayedOnPlatforms == nil ||
+		reopened.items[0].CatalogPlatforms == nil {
+		t.Fatalf("v3 tracking changed after restart: store=%+v persistErr=%v readErr=%v", reopened, err, readErr)
 	}
 }
 
@@ -544,9 +543,11 @@ func TestVersionFourSnapshotMigratesToCurrentVersion(t *testing.T) {
 	store.mu.Lock()
 	err = store.persistLocked()
 	store.mu.Unlock()
-	data, readErr := os.ReadFile(path)
-	if err != nil || readErr != nil || !strings.Contains(string(data), `"version": 11`) || !strings.Contains(string(data), `"catalogPlatforms": []`) {
-		t.Fatalf("v4 snapshot was not rewritten as the current version: data=%s persistErr=%v readErr=%v", data, err, readErr)
+	reopened, readErr := newStore(path)
+	if err != nil || readErr != nil || reopened.items[0].PlaytimeMinutes != 90 ||
+		reopened.items[0].Rating != 9 || reopened.items[0].RepeatCount != 1 ||
+		len(reopened.items[0].PlayedOnPlatforms) != 1 || reopened.items[0].PlayedOnPlatforms[0] != "PC" {
+		t.Fatalf("v4 game tracking changed after restart: store=%+v persistErr=%v readErr=%v", reopened, err, readErr)
 	}
 }
 
@@ -562,19 +563,24 @@ func TestVersionFiveSnapshotMigratesWithNoPlannedRepeat(t *testing.T) {
 	store.mu.Lock()
 	err = store.persistLocked()
 	store.mu.Unlock()
-	data, readErr := os.ReadFile(path)
-	if err != nil || readErr != nil || !strings.Contains(string(data), `"version": 11`) {
-		t.Fatalf("v5 snapshot was not rewritten as the current version: data=%s persistErr=%v readErr=%v", data, err, readErr)
+	reopened, readErr := newStore(path)
+	if err != nil || readErr != nil || reopened.items[0].Title != "Arrival" ||
+		reopened.items[0].PlannedRepeat || reopened.items[0].RepeatCount != 1 || reopened.items[0].Rating != 9 {
+		t.Fatalf("v5 repeat tracking changed after restart: store=%+v persistErr=%v readErr=%v", reopened, err, readErr)
 	}
 }
 
 func TestNewStoreRejectsUnknownSnapshotVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "media.json")
-	if err := os.WriteFile(path, []byte(`{"version":12,"items":[]}`), 0o600); err != nil {
+	future := []byte(`{"version":` + strconv.Itoa(persistedStoreVersion+1) + `,"items":[]}`)
+	if err := os.WriteFile(path, future, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newStore(path); err == nil || !strings.Contains(err.Error(), "unsupported data file version 12") {
-		t.Fatalf("expected unsupported version error, got %v", err)
+	if _, err := newStore(path); err == nil {
+		t.Fatal("unsupported future snapshot was accepted")
+	}
+	if unchanged, err := os.ReadFile(path); err != nil || string(unchanged) != string(future) {
+		t.Fatalf("unsupported snapshot was modified: err=%v", err)
 	}
 }
 

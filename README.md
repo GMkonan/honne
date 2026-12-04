@@ -27,6 +27,8 @@ Honne brings anime, series, movies, books, manga, light novels, and games into o
 - Open your Library on an Overview of collection metrics, recent Activity, and favorites.
 - Explore genre distributions and recorded consumption by media type, based on completed titles.
 - Favorite as many Library titles as you like, then curate a separate top nine per media type for locally generated 3×3 PNGs.
+- Curate private mixed-media lists from Library titles, with names, descriptions, and a saved manual order. See [personal lists](docs/product/personal-lists.md) for scope and upgrade details.
+- Optionally share an individual list through an unlisted, read-only browser link without a public profile or reader account. Requires a configured hub, operator invitation and explicit preview/consent; sharing stays off by default. See [list sharing](docs/product/list-sharing.md).
 
 ## Rich context, optional catalogs
 
@@ -51,12 +53,27 @@ Monthly Log turns the previous month's completed and revisited titles into a pri
 
 ## Own the collection
 
-- Runs as two Docker containers with a persistent local volume.
+- The private application runs as two Docker containers with a persistent local volume.
 - Stores Library state and the AniList outbox transactionally in embedded SQLite.
 - Keeps the Library usable when optional catalog providers are unavailable.
-- Provides portable JSON backups for the collection, Activity, counters, and synchronization queue.
+- Provides portable JSON backups for the collection, personal lists, Activity, counters, and synchronization queue.
 - Sends no analytics, telemetry, collection data, or generated Monthly Log and favorites images to third parties by default.
 - Supports optional Basic Auth for deployments outside a trusted private network.
+
+## Optional community profiles
+
+Publish a deliberate view of your collection to a separate community website,
+then browse other people's profiles without a public account or login.
+Activate sharing in private Settings, review selected titles or the whole
+Library, and separately opt into statuses, ratings, and favorites.
+Approved changes synchronize automatically; notes, progress, history, and
+credentials stay private. Nothing is published by default.
+
+The hub has its own Go/React deployment and database. Start with the
+[isolated two-Library demo and operations guide](docs/community.md).
+Internet hosting and publication of existing personal data remain explicit
+operator/owner decisions.
+
 
 ## Quick start
 
@@ -86,6 +103,7 @@ Open [http://localhost:7417](http://localhost:7417). Your collection is stored i
 
 - **[Self-hosting](docs/self-hosting.md)** — installation, configuration, authentication, backup, restore, updates, and rollback.
 - **[AniList synchronization](docs/anilist-sync.md)** — connect an account and understand synchronization behavior.
+- **[Community profiles](docs/community.md)** — isolated demo, opt-in publishing, invitations, recovery, moderation, image policy, and hub operations.
 - **[Development](docs/development.md)** — build from source, run validation, and use the API.
 - **[Architecture diagrams](DIAGRAMS.MD)** — runtime boundaries, SQLite model, transactions, migration, and backup projection.
 - **[Product roadmap](docs/product/roadmap.md)** — current priorities and future product direction.

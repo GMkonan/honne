@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"reflect"
@@ -93,10 +94,15 @@ func legacyFavoritesSchema(version int) string {
 	start := strings.Index(sqliteSchema, "CREATE TABLE top_nine")
 	end := strings.Index(sqliteSchema, "CREATE TABLE library_appearance")
 	schema := sqliteSchema[:start] + sqliteSchema[end:]
+	sharing := strings.Index(schema, "CREATE TABLE list_sharing_publication")
+	pragma := strings.Index(schema, "PRAGMA user_version")
+	schema = schema[:sharing] + schema[pragma:]
+	currentJSON := fmt.Sprintf("BETWEEN 1 AND %d", persistedStoreVersion)
+	currentSQLite := fmt.Sprintf("user_version = %d", sqliteSchemaVersion)
 	if version == 3 {
-		return strings.NewReplacer("BETWEEN 1 AND 11", "BETWEEN 1 AND 8", "CHECK (position >= 0),\n  FOREIGN KEY", "CHECK (position BETWEEN 0 AND 8),\n  FOREIGN KEY", "user_version = 6", "user_version = 3").Replace(schema)
+		return strings.NewReplacer(currentJSON, "BETWEEN 1 AND 8", "CHECK (position >= 0),\n  FOREIGN KEY", "CHECK (position BETWEEN 0 AND 8),\n  FOREIGN KEY", currentSQLite, "user_version = 3").Replace(schema)
 	}
-	return strings.NewReplacer("BETWEEN 1 AND 11", "BETWEEN 1 AND 9", "CHECK (position >= 0),\n  FOREIGN KEY", "CHECK (position BETWEEN 0 AND 62),\n  FOREIGN KEY", "user_version = 6", "user_version = 4").Replace(schema)
+	return strings.NewReplacer(currentJSON, "BETWEEN 1 AND 9", "CHECK (position >= 0),\n  FOREIGN KEY", "CHECK (position BETWEEN 0 AND 62),\n  FOREIGN KEY", currentSQLite, "user_version = 4").Replace(schema)
 }
 
 func TestFavoritesSchemaThreeMigrationPreservesSelection(t *testing.T) {

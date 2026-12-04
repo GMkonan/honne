@@ -178,7 +178,12 @@ func schemaFivePreferencesFixture(t *testing.T, conflict bool) (string, []byte) 
 	}
 	defer db.Close()
 	if _, err := db.Exec(`
+		DROP TABLE personal_list_items;
+		DROP TABLE personal_lists;
+		DROP TABLE personal_list_meta;
 		DROP TABLE app_preferences;
+		DROP TABLE community_publication;
+		DROP TABLE list_sharing_publication;
 		ALTER TABLE store_meta RENAME TO current_meta;
 		CREATE TABLE store_meta (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), json_version INTEGER NOT NULL CHECK (json_version BETWEEN 1 AND 10), next_media_id INTEGER NOT NULL CHECK (next_media_id > 0), next_job_id INTEGER NOT NULL CHECK (next_job_id > 0), next_activity_id INTEGER NOT NULL CHECK (next_activity_id > 0));
 		INSERT INTO store_meta SELECT singleton, 10, next_media_id, next_job_id, next_activity_id FROM current_meta;

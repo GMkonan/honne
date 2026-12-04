@@ -1,0 +1,86 @@
+# Overlay for hub/compose.yaml. All three databases are project-scoped demo volumes.
+# Never combine this file with the root/deploy Compose files or the owner volume.
+services:
+  hub-backend:
+    networks:
+      default: {}
+      second-library: {}
+
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      SQLITE_PATH: /data/honne.db
+      DATA_PATH: /data/media.json
+      APP_ORIGIN: http://localhost:17617
+      PROFILE_NAME: Demo Library
+      PUBLIC_HUB_URL: http://hub-backend:8080
+      PUBLIC_HUB_ALLOW_HTTP: "true"
+    volumes:
+      - demo-library:/data
+    expose:
+      - "8080"
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:17617:80"
+    security_opt:
+      - no-new-privileges:true
+
+  backend-two:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      SQLITE_PATH: /data/honne.db
+      DATA_PATH: /data/media.json
+      APP_ORIGIN: http://localhost:17618
+      PROFILE_NAME: Second Demo Library
+      PUBLIC_HUB_URL: http://hub-backend:8080
+      PUBLIC_HUB_ALLOW_HTTP: "true"
+    volumes:
+      - demo-library-two:/data
+    expose:
+      - "8080"
+    networks:
+      second-library:
+        aliases:
+          - backend
+    security_opt:
+      - no-new-privileges:true
+
+  frontend-two:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend-two:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:17618:80"
+    networks:
+      - second-library
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  demo-library:
+  demo-library-two:
+
+networks:
+  second-library:

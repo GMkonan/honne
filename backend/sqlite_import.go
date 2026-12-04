@@ -115,6 +115,9 @@ func decodeSQLiteImport(data []byte) (persistedStore, error) {
 	if err := normalizeSnapshotPreferences(&snapshot); err != nil {
 		return snapshot, err
 	}
+	if err := normalizeSnapshotPersonalLists(&snapshot); err != nil {
+		return snapshot, err
+	}
 	if snapshot.NextID < 0 || snapshot.NextJobID < 0 || snapshot.NextActivityID < 0 {
 		return snapshot, errors.New("migration counters must be nonnegative")
 	}
@@ -135,6 +138,12 @@ func decodeSQLiteImport(data []byte) (persistedStore, error) {
 		if item.CatalogPlatforms == nil {
 			item.CatalogPlatforms = []string{}
 		}
+	}
+	if err := validateCommunityState(snapshot.Community, snapshot.Items); err != nil {
+		return snapshot, fmt.Errorf("migration community publication: %w", err)
+	}
+	if err := validateListSharing(snapshot); err != nil {
+		return snapshot, err
 	}
 	if snapshot.Version < 9 && len(snapshot.FavoriteMediaIDs) > 9 {
 		return snapshot, errors.New("migration favorites cannot contain more than 9 titles")

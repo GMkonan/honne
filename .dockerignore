@@ -4,4 +4,7 @@
 **/node_modules
 frontend/dist
 backend/data
+hub/backend/data
+hub/data
+hub/frontend/dist
 .opencode

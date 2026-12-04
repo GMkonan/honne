@@ -32,6 +32,17 @@ import {
 import { BackupSettingsCard } from "./components/BackupSettingsCard.tsx";
 import { FavoritesPanel } from "./components/FavoritesPanel.tsx";
 import { OverviewPage } from "./components/OverviewPage.tsx";
+import { PersonalListDialogs } from "./components/PersonalListDialogs.tsx";
+import { ListSharingDialog } from "./components/ListSharingDialog.tsx";
+import { PersonalListsPage } from "./components/PersonalListsPage.tsx";
+import { PersonalListTitles } from "./components/PersonalListTitles.tsx";
+import {
+  LibraryListFeedback,
+  LibraryListHeading,
+  PersonalListHeading,
+} from "./components/LibraryListContext.tsx";
+import { useLibraryLists } from "./useLibraryLists.ts";
+import { orderedListItems } from "./personalListsModel.ts";
 import {
   activityDescription,
   type ActivityEvent,
@@ -40,7 +51,14 @@ import {
 import { LibraryAppearanceSettingsCard } from "./components/LibraryAppearanceSettingsCard.tsx";
 import { ProfilePictureSettingsCard } from "./components/ProfilePictureSettingsCard.tsx";
 import { StartPageSettingsCard } from "./components/StartPageSettingsCard.tsx";
-import { type AppView, pageHash, routeFromHash } from "./appNavigation.ts";
+import { PublicProfileSettingsCard } from "./components/PublicProfileSettingsCard.tsx";
+import type { PublicProfileLibraryItem } from "./publicProfileModel.ts";
+import {
+  type AppView,
+  pageHash,
+  personalListHash,
+  routeFromHash,
+} from "./appNavigation.ts";
 import { useStartPage } from "./useStartPage.ts";
 import {
   type CatalogContributor,
@@ -752,6 +770,7 @@ function App() {
   const [detailOrigin, setDetailOrigin] = useState<
     "overview" | "library" | "favorites" | "activity" | "search"
   >("library");
+  const detailLibraryOrigin = useRef(personalListHash());
   const [globalQuery, setGlobalQuery] = useState(
     () => searchFromHash().query,
   );
@@ -803,6 +822,15 @@ function App() {
     LibraryStatusFilter | "all"
   >("all");
   const [sortBy, setSortBy] = useState<LibrarySort>("recent");
+  const [listSortBy, setListSortBy] = useState<LibrarySort | "list">("list");
+  const [listSharingOpen, setListSharingOpen] = useState(false);
+  const libraryLists = useLibraryLists({
+    active: view === "library" || view === "lists",
+    librarySize: items.length,
+  });
+  useEffect(() => {
+    setListSharingOpen(false);
+  }, [view, libraryLists.listID]);
   const [modalItem, setModalItem] = useState<Media | null | undefined>(
     undefined,
   );
@@ -950,6 +978,7 @@ function App() {
     };
   }, [view, monthlyLogGeneration]);
 
+  const previousView = useRef(view);
   useEffect(() => {
     function syncRoute() {
       const nextView = routeFromHash();
@@ -969,19 +998,21 @@ function App() {
       }
       setView(nextView);
       setMenuOpen(false);
-      globalThis.scrollTo({ top: 0, behavior: "instant" });
+      if (nextView !== "library" || previousView.current !== "library") {
+        globalThis.scrollTo({ top: 0, behavior: "instant" });
+      }
     }
     globalThis.addEventListener("hashchange", syncRoute);
     return () => globalThis.removeEventListener("hashchange", syncRoute);
   }, []);
 
-  const previousView = useRef(view);
   useEffect(() => {
     if (
       previousView.current !== view &&
-      ["overview", "favorites", "library", "monthly_log", "activity"].includes(
-        view,
-      )
+      ["overview", "favorites", "library", "lists", "monthly_log", "activity"]
+        .includes(
+          view,
+        )
     ) {
       document.querySelector<HTMLElement>("main")?.focus({
         preventScroll: true,
@@ -1172,6 +1203,13 @@ function App() {
   }
 
   function rememberDetailOrigin() {
+    if (view === "library") {
+      detailLibraryOrigin.current = personalListHash(
+        libraryLists.listID ?? undefined,
+      );
+      setDetailOrigin("library");
+      return;
+    }
     if (
       view === "overview" || view === "favorites" || view === "activity" ||
       view === "search"
@@ -1271,6 +1309,10 @@ function App() {
   }
 
   function leaveDetail() {
+    if (detailOrigin === "library") {
+      globalThis.location.hash = detailLibraryOrigin.current;
+      return;
+    }
     if (detailOrigin === "search" && submittedQuery) {
       globalThis.location.hash = searchHash(
         submittedQuery,
@@ -1354,22 +1396,30 @@ function App() {
     setMonthlyLogGeneration((current) => current + 1);
   }
 
-  const filtered = items.filter((item) => {
+  const inList = view === "library" && libraryLists.listID !== null;
+  const collectionItems = inList
+    ? libraryLists.selected
+      ? orderedListItems(libraryLists.selected, items)
+      : []
+    : items;
+  const activeSort = inList ? listSortBy : sortBy;
+  const filtered = collectionItems.filter((item) => {
     const matchesSearch = item.title.toLocaleLowerCase("en").includes(
       search.toLocaleLowerCase("en"),
     );
     return matchesSearch &&
-      (activeType === "all" || item.type === activeType) &&
-      (activeStatus === "all" ||
+      (inList || activeType === "all" || item.type === activeType) &&
+      (inList || activeStatus === "all" ||
         (activeStatus === "planned_repeat"
           ? item.plannedRepeat
           : item.status === activeStatus));
   }).sort((a, b) => {
-    if (sortBy === "title") return a.title.localeCompare(b.title);
-    if (sortBy === "rating") {
+    if (activeSort === "list") return 0;
+    if (activeSort === "title") return a.title.localeCompare(b.title);
+    if (activeSort === "rating") {
       return b.rating - a.rating || a.title.localeCompare(b.title);
     }
-    if (sortBy === "added") {
+    if (activeSort === "added") {
       return Date.parse(b.createdAt) - Date.parse(a.createdAt);
     }
     return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
@@ -1382,8 +1432,8 @@ function App() {
   const inProgress =
     items.filter((item) => item.status === "in_progress").length;
   const statusScope = activeType === "all"
-    ? items
-    : items.filter((item) => item.type === activeType);
+    ? collectionItems
+    : collectionItems.filter((item) => item.type === activeType);
   const catalogSearchResults = globalResults;
   const activeSuggestionSearch = parseSearchQuery(
     globalQuery,
@@ -1402,6 +1452,7 @@ function App() {
     : false;
   const pageUsesRawg =
     catalogSuggestionResults.some((result) => result.provider === "rawg") ||
+    (view === "lists" && items.some((item) => item.provider === "rawg")) ||
     ((view === "overview" || view === "library" || view === "favorites") &&
       [...filtered, ...favoriteItems].some((item) =>
         item.provider === "rawg"
@@ -1580,6 +1631,64 @@ function App() {
     }
   }
 
+  const collectionFilters = (
+    <>
+      <LibraryMediaFilter
+        items={collectionItems}
+        options={typeOptions}
+        activeType={activeType}
+        onChange={setActiveType}
+      />
+      <aside className="library-panel" aria-label="Status filters">
+        <div className="panel-title">
+          <span>Status</span>
+          <strong>{statusScope.length}</strong>
+        </div>
+        <div className="status-list">
+          <button
+            type="button"
+            aria-pressed={activeStatus === "all"}
+            className={`all ${activeStatus === "all" ? "active" : ""}`}
+            onClick={() => setActiveStatus("all")}
+          >
+            <span>All titles</span>
+            <strong>{statusScope.length}</strong>
+          </button>
+          {statusOptions.map((status) => (
+            <button
+              type="button"
+              aria-pressed={activeStatus === status.value}
+              className={`${status.value} ${
+                activeStatus === status.value ? "active" : ""
+              }`}
+              onClick={() => setActiveStatus(status.value)}
+              key={status.value}
+            >
+              <span>{mediaStatusLabel(status.value, activeType)}</span>
+              <strong>
+                {statusScope.filter((item) => item.status === status.value)
+                  .length}
+              </strong>
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={activeStatus === "planned_repeat"}
+            className={`planned-repeat ${
+              activeStatus === "planned_repeat" ? "active" : ""
+            }`}
+            onClick={() => setActiveStatus("planned_repeat")}
+          >
+            <span>{plannedRepeatLabel(activeType)}</span>
+            <strong>
+              {statusScope.filter((item) => item.plannedRepeat).length}
+            </strong>
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+
   return (
     <div className="app-shell">
       <header className="topbar" id="top">
@@ -1594,12 +1703,14 @@ function App() {
           >
             <a
               className={view === "overview" || view === "library" ||
+                  view === "lists" ||
                   view === "favorites" ||
                   view === "monthly_log"
                 ? "active"
                 : ""}
               href="#library"
               aria-current={view === "overview" || view === "library" ||
+                  view === "lists" ||
                   view === "favorites" ||
                   view === "monthly_log"
                 ? "page"
@@ -1697,7 +1808,8 @@ function App() {
         </main>
       )}
 
-      {(view === "overview" || view === "library" || view === "favorites" ||
+      {(view === "overview" || (view === "library" && !inList) ||
+        view === "favorites" ||
         view === "monthly_log") && (
         <LibraryHero
           profile={profile}
@@ -1732,120 +1844,115 @@ function App() {
         />
       )}
 
+      {view === "lists" && (
+        <PersonalListsPage
+          controller={libraryLists}
+          items={items}
+          libraryLoading={loading}
+          libraryError={libraryError}
+        />
+      )}
+
       {view === "library" && (
         <>
-          <main className="page-container content" id="filters" tabIndex={-1}>
-            <LibrarySectionNav active="library" />
+          <main
+            className={`page-container content${
+              inList ? " personal-list-view" : ""
+            }`}
+            id="filters"
+            tabIndex={-1}
+          >
+            <LibrarySectionNav active={inList ? "lists" : "library"} />
+            {inList && (
+              <PersonalListHeading
+                controller={libraryLists}
+                libraryUnavailable={loading || !!libraryError}
+                onShare={() => setListSharingOpen(true)}
+              />
+            )}
             <div className="library-layout" id="collection">
-              <div className="library-sidebar">
-                <LibraryMediaFilter
-                  items={items}
-                  options={typeOptions}
-                  activeType={activeType}
-                  onChange={setActiveType}
-                />
-                <aside className="library-panel" aria-label="Status filters">
-                  <div className="panel-title">
-                    <span>Status</span>
-                    <strong>{statusScope.length}</strong>
-                  </div>
-                  <div className="status-list">
-                    <button
-                      type="button"
-                      aria-pressed={activeStatus === "all"}
-                      className={`all ${
-                        activeStatus === "all" ? "active" : ""
-                      }`}
-                      onClick={() => setActiveStatus("all")}
-                    >
-                      <span>All titles</span>
-                      <strong>{statusScope.length}</strong>
-                    </button>
-                    {statusOptions.map((status) => (
-                      <button
-                        type="button"
-                        aria-pressed={activeStatus === status.value}
-                        className={`${status.value} ${
-                          activeStatus === status.value ? "active" : ""
-                        }`}
-                        onClick={() => setActiveStatus(status.value)}
-                        key={status.value}
-                      >
-                        <span>
-                          {mediaStatusLabel(status.value, activeType)}
-                        </span>
-                        <strong>
-                          {statusScope.filter((item) =>
-                            item.status === status.value
-                          ).length}
-                        </strong>
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      aria-pressed={activeStatus === "planned_repeat"}
-                      className={`planned-repeat ${
-                        activeStatus === "planned_repeat" ? "active" : ""
-                      }`}
-                      onClick={() => setActiveStatus("planned_repeat")}
-                    >
-                      <span>{plannedRepeatLabel(activeType)}</span>
-                      <strong>
-                        {statusScope.filter((item) => item.plannedRepeat)
-                          .length}
-                      </strong>
-                    </button>
-                  </div>
-                </aside>
-              </div>
+              {!inList && (
+                <div className="library-sidebar">
+                  {collectionFilters}
+                </div>
+              )}
               <section className="library-main">
-                <label className="library-search">
-                  <Search size={20} />
-                  <input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search your library..."
-                  />
-                </label>
-                <div className="library-toolbar">
-                  <div>
-                    <h2>Your collection</h2>
-                    <span>{filtered.length} results</span>
-                  </div>
-                  <div className="collection-controls">
-                    <label className="toolbar-sort">
-                      <span>Sort</span>
-                      <span className="toolbar-select-control">
-                        <select
-                          value={sortBy}
-                          onChange={(event) =>
-                            setSortBy(event.target.value as LibrarySort)}
-                        >
-                          <option value="recent">Recently updated</option>
-                          <option value="added">Recently added</option>
-                          <option value="title">Title A–Z</option>
-                          <option value="rating">Highest rated</option>
-                        </select>
-                        <ChevronDown size={15} aria-hidden="true" />
-                      </span>
+                <div className="library-collection-tools">
+                  <div
+                    className="library-search-row"
+                    role="search"
+                    aria-label={inList ? "List titles" : "Library collection"}
+                  >
+                    <label className="library-search">
+                      <Search size={18} aria-hidden="true" />
+                      <input
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder={inList
+                          ? "Search this list…"
+                          : "Search your library..."}
+                        aria-label={inList
+                          ? "Search this list"
+                          : "Search your library"}
+                      />
                     </label>
-                    <button
-                      type="button"
-                      className="clear-filters"
-                      disabled={activeType === "all" &&
-                        activeStatus === "all" && !search}
-                      onClick={() => {
-                        setActiveType("all");
-                        setActiveStatus("all");
-                        setSearch("");
-                      }}
-                      title="Clear media type, status, and search filters"
-                    >
-                      <RotateCcw size={13} /> Clear filters
-                    </button>
+                  </div>
+                  <div className="library-toolbar library-list-toolbar">
+                    <LibraryListHeading
+                      controller={libraryLists}
+                      count={filtered.length}
+                    />
+                    <div className="collection-controls">
+                      <label className="toolbar-sort">
+                        <span>Sort</span>
+                        <span className="toolbar-select-control">
+                          <select
+                            value={activeSort}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              if (inList && value === "list") {
+                                setListSortBy(value);
+                              } else if (
+                                value === "recent" || value === "added" ||
+                                value === "title" || value === "rating"
+                              ) {
+                                if (inList) setListSortBy(value);
+                                else setSortBy(value);
+                              }
+                            }}
+                          >
+                            {inList && <option value="list">List order</option>}
+                            <option value="recent">Recently updated</option>
+                            <option value="added">Recently added</option>
+                            <option value="title">Title A–Z</option>
+                            <option value="rating">Highest rated</option>
+                          </select>
+                          <ChevronDown size={15} aria-hidden="true" />
+                        </span>
+                      </label>
+                      {!inList && (
+                        <button
+                          type="button"
+                          className="clear-filters"
+                          disabled={activeType === "all" &&
+                            activeStatus === "all" && !search}
+                          onClick={() => {
+                            setActiveType("all");
+                            setActiveStatus("all");
+                            setSearch("");
+                          }}
+                          title="Clear media type, status, and search filters"
+                        >
+                          <RotateCcw size={13} /> Clear filters
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-
+                <LibraryListFeedback
+                  controller={libraryLists}
+                  libraryError={libraryError}
+                />
                 {error && (
                   <div className="error-banner">
                     <span>{error}</span>
@@ -1858,7 +1965,9 @@ function App() {
                     </button>
                   </div>
                 )}
-                {loading
+                {libraryLists.blocked || (libraryError && items.length === 0)
+                  ? null
+                  : loading
                   ? (
                     <div className="empty-state">
                       <span className="empty-code">LOADING LIBRARY</span>
@@ -1870,26 +1979,48 @@ function App() {
                     <div className="empty-state">
                       <span className="empty-jp">空</span>
                       <h3>
-                        {items.length
+                        {libraryLists.selected && collectionItems.length === 0
+                          ? "This list is empty."
+                          : items.length
                           ? "Nothing matches this view."
                           : "Your library is empty."}
                       </h3>
                       <p>
-                        {items.length
+                        {libraryLists.selected && collectionItems.length === 0
+                          ? "Choose titles already in your Library."
+                          : inList
+                          ? "Try searching for another title."
+                          : items.length
                           ? "Clear a filter or search for another title."
                           : "Browse metadata providers or add your first title manually."}
                       </p>
                       <button
                         type="button"
                         className="primary-button"
-                        onClick={() => setDiscoveryType(null)}
+                        onClick={() =>
+                          libraryLists.selected
+                            ? libraryLists.openEditor(
+                              libraryLists.selected,
+                              "titles",
+                            )
+                            : setDiscoveryType(null)}
                       >
                         <CirclePlus size={17} />
-                        {items.length
+                        {libraryLists.selected
+                          ? "Add titles"
+                          : items.length
                           ? "Add another title"
                           : "Add your first title"}
                       </button>
                     </div>
+                  )
+                  : inList
+                  ? (
+                    <PersonalListTitles
+                      items={filtered}
+                      onOpen={(item) => openLocalDetail(item.id)}
+                      onEdit={setManagedItem}
+                    />
                   )
                   : (
                     <div className="media-grid">
@@ -1908,6 +2039,22 @@ function App() {
             </div>
           </main>
         </>
+      )}
+
+      {(view === "library" || view === "lists") && (
+        <PersonalListDialogs
+          controller={libraryLists}
+          items={items}
+          libraryUnavailable={loading || !!libraryError}
+        />
+      )}
+
+      {inList && listSharingOpen && libraryLists.selected && (
+        <ListSharingDialog
+          key={libraryLists.selected.id}
+          list={libraryLists.selected}
+          onClose={() => setListSharingOpen(false)}
+        />
       )}
 
       {view === "activity" && (
@@ -1934,6 +2081,7 @@ function App() {
         <SettingsPage
           status={anilistStatus}
           profile={profile}
+          media={items}
           onManageAniList={() => setIntegrationOpen(true)}
           onImportAniList={() => setImportOpen(true)}
           onUploadBanner={uploadLibraryBanner}
@@ -2181,6 +2329,7 @@ function SettingsPage(
   {
     status,
     profile,
+    media,
     onManageAniList,
     onImportAniList,
     onUploadBanner,
@@ -2191,6 +2340,7 @@ function SettingsPage(
   }: {
     status: AniListIntegrationStatus | null;
     profile: PublicProfile;
+    media: readonly PublicProfileLibraryItem[];
     onManageAniList: () => void;
     onImportAniList: () => void;
     onUploadBanner: (file: File, signal: AbortSignal) => Promise<void>;
@@ -2223,6 +2373,10 @@ function SettingsPage(
         bannerUrl={profile.bannerUrl}
         onUpload={onUploadBanner}
         onReset={onResetBanner}
+      />
+      <PublicProfileSettingsCard
+        key={`public-profile:${preferencesGeneration}`}
+        media={media}
       />
       <section className="settings-card">
         <div className="settings-card-icon">
