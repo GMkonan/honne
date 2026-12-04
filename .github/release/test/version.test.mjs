@@ -95,7 +95,12 @@ test("GitHub merge commit titles are understood without squashing the release hi
 test("missing stable reference fails closed instead of making main stable", async (t) => {
   const repo = fixture(t);
   repo.git("branch", "-D", "release");
+  repo.git("--git-dir", repo.remote, "symbolic-ref", "HEAD", "refs/heads/main");
   repo.git("--git-dir", repo.remote, "update-ref", "-d", "refs/heads/release");
+  assert.equal(
+    repo.git("--git-dir", repo.remote, "rev-parse", "--verify", "HEAD"),
+    repo.git("rev-parse", "main"),
+  );
   repo.commit("feat: a feature without a stable reference");
   await assert.rejects(
     repo.calculate(),
