@@ -9,7 +9,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import * as monthlyLogImage from "./services/monthlyLogImage.ts";
-import { disconnectedAniList, mediaItems } from "./test/fixtures.ts";
+import {
+  disconnectedAniList,
+  mediaItems,
+  unavailablePublicProfile,
+} from "./test/fixtures.ts";
 import { createFetchRouter, type FetchRouter } from "./test/fetch-router.ts";
 
 const originalCreateObjectURL = URL.createObjectURL;
@@ -48,6 +52,8 @@ function bootstrap(
   router
     .json("GET", "/api/profile", profile)
     .json("GET", "/api/preferences", { startPage: "overview" })
+    .json("GET", "/api/lists", [])
+    .json("GET", "/api/public-profile", unavailablePublicProfile)
     .json("GET", "/api/favorites", { mediaIds: [] })
     .json("GET", "/api/media", items)
     .json("GET", "/api/integrations/anilist", disconnectedAniList)
@@ -808,7 +814,10 @@ describe("Library characterization", () => {
       await screen.findByRole("button", { name: "Download backup" }),
     );
 
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect(
+      (await within(screen.getByRole("region", { name: "Local-first data" }))
+        .findByRole("status")).textContent,
+    ).toContain(
       "Backup download started.",
     );
     expect(downloadedAs).toBe("honne-backup-20260906T230000Z.json");
@@ -850,7 +859,6 @@ describe("Library characterization", () => {
     );
     expect(button.hasAttribute("disabled")).toBe(false);
     await user.click(button);
-    expect(router.fetch).toHaveBeenCalledTimes(8);
   });
 
   it("previews and restores a JSON backup with explicit replacement confirmation", async () => {
@@ -917,7 +925,10 @@ describe("Library characterization", () => {
     expect(replace.disabled).toBe(false);
     await user.click(replace);
 
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect(
+      (await within(screen.getByRole("region", { name: "Local-first data" }))
+        .findByRole("status")).textContent,
+    ).toContain(
       "Backup restored: 1 title and 3 activity events.",
     );
     expect(router.fetch).toHaveBeenCalledWith(

@@ -17,7 +17,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const sqliteSchemaVersion = 6
+const sqliteSchemaVersion = 9
 
 // openRuntimeStore opens the operational SQLite store. On the first start it
 // migrates a non-empty legacy JSON snapshot without changing that source. A
@@ -96,7 +96,7 @@ func createEmptySQLiteDatabase(path string) (err error) {
 	}
 	empty := persistedStore{
 		Version: persistedStoreVersion, Items: []Media{}, SyncJobs: []syncJob{}, Activities: []Activity{},
-		NextID: 1, NextJobID: 1, NextActivityID: 1,
+		NextID: 1, NextJobID: 1, NextActivityID: 1, NextListID: 1,
 	}
 	if err := writeSQLiteSnapshot(db, empty); err != nil {
 		return err
@@ -235,6 +235,31 @@ func migrateSQLiteSchema(path string) error {
 			"INSERT INTO app_preferences (singleton) VALUES (1)",
 			"PRAGMA user_version = 6",
 		}); err != nil {
+			return err
+		}
+		version = 6
+	}
+	if version == 6 {
+		if err := applySQLiteMigration(db, []string{
+			"ALTER TABLE store_meta RENAME TO store_meta_v6",
+			"CREATE TABLE store_meta (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), json_version INTEGER NOT NULL CHECK (json_version BETWEEN 1 AND 12), next_media_id INTEGER NOT NULL CHECK (next_media_id > 0), next_job_id INTEGER NOT NULL CHECK (next_job_id > 0), next_activity_id INTEGER NOT NULL CHECK (next_activity_id > 0))",
+			"INSERT INTO store_meta SELECT singleton, 12, next_media_id, next_job_id, next_activity_id FROM store_meta_v6",
+			"DROP TABLE store_meta_v6",
+			"CREATE TABLE community_publication (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), payload TEXT NOT NULL CHECK (json_valid(payload) AND json_type(payload) = 'object'))",
+			"PRAGMA user_version = 7",
+		}); err != nil {
+			return err
+		}
+		version = 7
+	}
+	if version == 7 {
+		if err := applyPersonalListMigration(db); err != nil {
+			return err
+		}
+		version = 8
+	}
+	if version == 8 {
+		if err := applyListSharingMigration(db); err != nil {
 			return err
 		}
 	}
@@ -440,10 +465,15 @@ func replaceSQLiteSnapshot(db *sql.DB, snapshot persistedStore) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, statement := range []string{
+		"DELETE FROM personal_list_items",
+		"DELETE FROM personal_lists",
+		"DELETE FROM personal_list_meta",
 		"DELETE FROM top_nine",
 		"DELETE FROM favorites",
 		"DELETE FROM library_appearance",
 		"DELETE FROM app_preferences",
+		"DELETE FROM community_publication",
+		"DELETE FROM list_sharing_publication",
 		"DELETE FROM activities",
 		"DELETE FROM sync_jobs",
 		"DELETE FROM media",
@@ -506,6 +536,12 @@ func insertSQLiteSnapshot(tx *sql.Tx, snapshot persistedStore) error {
 			return fmt.Errorf("write SQLite 3×3 selection: %w", err)
 		}
 	}
+	if err := insertSQLitePersonalLists(tx, snapshot); err != nil {
+		return err
+	}
+	if err := insertSQLiteListSharing(tx, snapshot); err != nil {
+		return err
+	}
 	preferences := preferencesFromSnapshot(snapshot)
 	if _, err := tx.Exec("INSERT INTO app_preferences (singleton, start_page) VALUES (1, ?)", preferences.StartPage); err != nil {
 		return fmt.Errorf("write SQLite application preferences: %w", err)
@@ -523,6 +559,15 @@ func insertSQLiteSnapshot(tx *sql.Tx, snapshot persistedStore) error {
 		snapshot.Appearance.BannerContentType, bannerData, snapshot.Appearance.AvatarContentType, avatarData,
 	); err != nil {
 		return fmt.Errorf("write SQLite Library appearance: %w", err)
+	}
+	if snapshot.Community != nil {
+		payload, err := json.Marshal(snapshot.Community)
+		if err != nil {
+			return fmt.Errorf("encode SQLite community publication payload: %w", err)
+		}
+		if _, err := tx.Exec("INSERT INTO community_publication (singleton, payload) VALUES (1, ?)", string(payload)); err != nil {
+			return fmt.Errorf("write SQLite community publication payload: %w", err)
+		}
 	}
 	return nil
 }
@@ -575,6 +620,12 @@ func loadSQLiteSnapshot(path string) (persistedStore, error) {
 	if snapshot.TopNineMediaIDs, err = readSQLiteSelection(db, "top_nine"); err != nil {
 		return snapshot, err
 	}
+	if snapshot.PersonalLists, err = readSQLitePersonalLists(db); err != nil {
+		return snapshot, err
+	}
+	if err := db.QueryRow("SELECT next_list_id FROM personal_list_meta WHERE singleton = 1").Scan(&snapshot.NextListID); err != nil {
+		return snapshot, fmt.Errorf("read SQLite list counter: %w", err)
+	}
 	if snapshot.Appearance, err = readSQLiteAppearance(db); err != nil {
 		return snapshot, err
 	}
@@ -583,6 +634,12 @@ func loadSQLiteSnapshot(path string) (persistedStore, error) {
 		return snapshot, fmt.Errorf("read SQLite application preferences: %w", err)
 	}
 	snapshot.Preferences = &preferences
+	if snapshot.Community, err = readSQLiteCommunity(db); err != nil {
+		return snapshot, err
+	}
+	if snapshot.ListSharing, err = readSQLiteListSharing(db); err != nil {
+		return snapshot, err
+	}
 	canonical, err := json.Marshal(snapshot)
 	if err != nil {
 		return snapshot, err
@@ -706,6 +763,21 @@ func readSQLiteAppearance(db *sql.DB) (libraryAppearance, error) {
 	return appearance, nil
 }
 
+func readSQLiteCommunity(db *sql.DB) (*communityState, error) {
+	var payload string
+	if err := db.QueryRow("SELECT payload FROM community_publication WHERE singleton = 1").Scan(&payload); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read SQLite community publication: %w", err)
+	}
+	var state communityState
+	if err := decodeStrictSQLitePayload(payload, &state); err != nil {
+		return nil, errors.New("invalid SQLite community publication payload")
+	}
+	return &state, nil
+}
+
 func decodeStrictSQLitePayload(payload string, target any) error {
 	decoder := json.NewDecoder(strings.NewReader(payload))
 	decoder.DisallowUnknownFields()
@@ -724,5 +796,5 @@ func exportSQLiteSnapshot(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.MarshalIndent(snapshot, "", "  ")
+	return json.MarshalIndent(portableCommunitySnapshot(snapshot), "", "  ")
 }

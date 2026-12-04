@@ -65,6 +65,7 @@
 - Use `rel="noopener noreferrer"` em links externos que abram uma nova aba.
 - Faça requests da aplicação para endpoints `/api` same-origin; não chame APIs autenticadas de provedores diretamente do navegador.
 - Nunca armazene token, senha, client secret ou header de autorização em props, estado cliente, `localStorage` ou `sessionStorage`.
+- A capacidade de leitura de uma lista compartilhada é a exceção aprovada para o navegador: mantenha-a somente no fragmento da URL e na memória necessária ao request, nunca em storage, query strings ou logs. Credenciais de publicação e recuperação continuam fora do estado React; capas exigem o mesmo header de leitura e usam blob URLs revogáveis.
 
 ## Performance
 

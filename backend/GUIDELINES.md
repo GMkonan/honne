@@ -44,6 +44,16 @@
 - Faça mutações externas passarem por outbox persistida antes da chamada e use retry com backoff limitado.
 - Nunca execute testes contra AniList, TMDB, Open Library ou qualquer serviço real; use `httptest.Server` com respostas sintéticas.
 
+## Community publication
+
+- Keep the private Library and hub in separate deployments/stores; public visitors never trigger private-instance or provider calls.
+- Build allowlisted public DTOs. Private-only edits must not enqueue publication or change public timestamps.
+- Persist an unresolved creation/recovery/removal tuple before network I/O and preserve it across retries and destination restores. A lost acknowledgement never authorizes replacing its credentials.
+- Portable backups retain only paused policy/non-authorizing mappings, never donor credentials or replayable publication work. Fresh consent is required to resume after restore.
+- Treat the recovery-key download flag as an ownership/operation state, not proof that the latest public snapshot succeeded; confirmed keys remain recoverable during later outages.
+- List sharing has an independent nonpublic publisher. Preserve curated array order in snapshots/digests, require the current read capability for both lists and assets, and never create a public profile as a sharing side effect.
+
+
 ## Sincronização AniList
 
 - Mantenha separados o ID local do Honne, o media ID global do AniList, o media-list-entry ID específico da lista e o user ID da conta.

@@ -11,15 +11,17 @@ import (
 )
 
 type config struct {
-	Port              string
-	DataPath          string
-	SQLitePath        string
-	AllowedOrigin     string
-	AppUsername       string
-	AppPassword       string
-	ProfileName       string
-	ProfileAvatarURL  string
-	ProfileCatEnabled bool
+	Port               string
+	DataPath           string
+	SQLitePath         string
+	AllowedOrigin      string
+	AppUsername        string
+	AppPassword        string
+	ProfileName        string
+	ProfileAvatarURL   string
+	ProfileCatEnabled  bool
+	PublicHubURL       string
+	PublicHubAllowHTTP bool
 
 	AniListAPIURL     string
 	KitsuAPIURL       string
@@ -56,6 +58,14 @@ func loadConfig() (config, error) {
 	if err != nil {
 		return config{}, err
 	}
+	publicHubAllowHTTP, err := envBool("PUBLIC_HUB_ALLOW_HTTP", false)
+	if err != nil {
+		return config{}, err
+	}
+	publicHubURL, err := validateCommunityHubURL(os.Getenv("PUBLIC_HUB_URL"), publicHubAllowHTTP)
+	if err != nil {
+		return config{}, err
+	}
 
 	dataPath := envOr("DATA_PATH", "data/media.json")
 	sqlitePath := envOr("SQLITE_PATH", filepath.Join(filepath.Dir(dataPath), "honne.db"))
@@ -72,6 +82,8 @@ func loadConfig() (config, error) {
 		ProfileName:          profileName,
 		ProfileAvatarURL:     profileAvatarURL,
 		ProfileCatEnabled:    profileCatEnabled,
+		PublicHubURL:         publicHubURL,
+		PublicHubAllowHTTP:   publicHubAllowHTTP,
 		AniListAPIURL:        envOr("ANILIST_API_URL", "https://graphql.anilist.co"),
 		KitsuAPIURL:          envOr("KITSU_API_URL", "https://kitsu.io/api/edge"),
 		OpenLibraryAPIURL:    envOr("OPEN_LIBRARY_API_URL", "https://openlibrary.org"),

@@ -12,7 +12,7 @@ import (
 	"sync"
 )
 
-const persistedStoreVersion = 11
+const persistedStoreVersion = 14
 
 type libraryAppearance struct {
 	BannerContentType string `json:"bannerContentType,omitempty"`
@@ -35,24 +35,35 @@ type persistedStore struct {
 	NextID           int               `json:"nextId,omitempty"`
 	NextJobID        int64             `json:"nextJobId,omitempty"`
 	NextActivityID   int64             `json:"nextActivityId,omitempty"`
+	Community        *communityState   `json:"community,omitempty"`
+	PersonalLists    []personalList    `json:"personalLists,omitempty"`
+	NextListID       int               `json:"nextListId,omitempty"`
+	ListSharing      *listSharingState `json:"listSharing,omitempty"`
 }
 
 type store struct {
-	mu               sync.RWMutex
-	path             string
-	db               *sql.DB
-	sqlite           bool
-	closed           bool
-	items            []Media
-	syncJobs         []syncJob
-	activities       []Activity
-	favoriteMediaIDs []int
-	topNineMediaIDs  []int
-	appearance       libraryAppearance
-	preferences      appPreferences
-	nextID           int
-	nextJobID        int64
-	nextActivityID   int64
+	mu                sync.RWMutex
+	publicationMu     sync.Mutex
+	path              string
+	db                *sql.DB
+	sqlite            bool
+	closed            bool
+	items             []Media
+	syncJobs          []syncJob
+	activities        []Activity
+	favoriteMediaIDs  []int
+	topNineMediaIDs   []int
+	appearance        libraryAppearance
+	preferences       appPreferences
+	nextID            int
+	nextJobID         int64
+	nextActivityID    int64
+	community         *communityState
+	communityCancel   func()
+	personalLists     []personalList
+	nextListID        int
+	listSharing       *listSharingState
+	listSharingCancel func()
 }
 
 func newStore(path string) (*store, error) {
@@ -83,6 +94,15 @@ func newStore(path string) (*store, error) {
 		if err := normalizeSnapshotPreferences(&persisted); err != nil {
 			return nil, err
 		}
+		if err := normalizeSnapshotPersonalLists(&persisted); err != nil {
+			return nil, err
+		}
+		if err := validateCommunityState(persisted.Community, persisted.Items); err != nil {
+			return nil, err
+		}
+		if err := validateListSharing(persisted); err != nil {
+			return nil, err
+		}
 		s.loadSnapshot(persisted)
 	}
 	s.normalizeLoadedState()
@@ -92,8 +112,8 @@ func newStore(path string) (*store, error) {
 func emptyStore(path string) *store {
 	return &store{
 		path: path, items: []Media{}, syncJobs: []syncJob{}, activities: []Activity{}, favoriteMediaIDs: []int{}, topNineMediaIDs: []int{},
-		preferences: defaultPreferences(),
-		nextID:      1, nextJobID: 1, nextActivityID: 1,
+		preferences: defaultPreferences(), personalLists: []personalList{}, nextListID: 1,
+		nextID: 1, nextJobID: 1, nextActivityID: 1,
 	}
 }
 
@@ -112,6 +132,10 @@ func (s *store) loadSnapshot(snapshot persistedStore) {
 		s.topNineMediaIDs = snapshot.TopNineMediaIDs
 	}
 	s.appearance = snapshot.Appearance
+	s.community = cloneCommunity(snapshot.Community)
+	s.listSharing = cloneListSharing(snapshot.ListSharing)
+	s.personalLists = clonePersonalLists(snapshot.PersonalLists)
+	s.nextListID = max(1, snapshot.NextListID)
 	s.preferences = preferencesFromSnapshot(snapshot)
 	if snapshot.NextID > s.nextID {
 		s.nextID = snapshot.NextID
@@ -181,6 +205,9 @@ func (s *store) snapshotLocked() persistedStore {
 	return persistedStore{
 		Version: persistedStoreVersion, Items: s.items, SyncJobs: s.syncJobs, Activities: s.activities,
 		FavoriteMediaIDs: s.favoriteMediaIDs, TopNineMediaIDs: s.topNineMediaIDs, Appearance: s.appearance,
+		Community:     s.community,
+		ListSharing:   s.listSharing,
+		PersonalLists: s.personalLists, NextListID: s.nextListID,
 		Preferences: &preferences,
 		NextID:      s.nextID, NextJobID: s.nextJobID, NextActivityID: s.nextActivityID,
 	}
@@ -195,6 +222,9 @@ func (s *store) cloneSnapshotLocked() persistedStore {
 	snapshot.TopNineMediaIDs = slices.Clone(snapshot.TopNineMediaIDs)
 	snapshot.Appearance.BannerData = slices.Clone(snapshot.Appearance.BannerData)
 	snapshot.Appearance.AvatarData = slices.Clone(snapshot.Appearance.AvatarData)
+	snapshot.Community = cloneCommunity(snapshot.Community)
+	snapshot.ListSharing = cloneListSharing(snapshot.ListSharing)
+	snapshot.PersonalLists = clonePersonalLists(snapshot.PersonalLists)
 	return snapshot
 }
 
@@ -205,7 +235,11 @@ func (s *store) restoreSnapshotLocked(snapshot persistedStore) {
 	s.favoriteMediaIDs = snapshot.FavoriteMediaIDs
 	s.topNineMediaIDs = snapshot.TopNineMediaIDs
 	s.appearance = snapshot.Appearance
+	s.community = cloneCommunity(snapshot.Community)
+	s.listSharing = cloneListSharing(snapshot.ListSharing)
 	s.preferences = preferencesFromSnapshot(snapshot)
+	s.personalLists = clonePersonalLists(snapshot.PersonalLists)
+	s.nextListID = max(1, snapshot.NextListID)
 	s.nextID = snapshot.NextID
 	s.nextJobID = snapshot.NextJobID
 	s.nextActivityID = snapshot.NextActivityID
@@ -215,10 +249,20 @@ func (s *store) marshalSnapshotLocked() ([]byte, error) {
 	return json.MarshalIndent(s.snapshotLocked(), "", "  ")
 }
 
-func (s *store) persistLocked() error {
+func (s *store) persistLocked() (err error) {
 	if s.closed {
 		return errStoreClosed
 	}
+	previousCommunity := cloneCommunity(s.community)
+	previousListSharing := cloneListSharing(s.listSharing)
+	s.reconcileCommunityLocked()
+	s.reconcileListSharingLocked()
+	defer func() {
+		if err != nil {
+			s.community = previousCommunity
+			s.listSharing = previousListSharing
+		}
+	}()
 	if s.sqlite {
 		if s.db == nil {
 			return errStoreClosed

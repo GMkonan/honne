@@ -7,6 +7,7 @@ interface BackupPreview {
   version: number;
   items: number;
   activities: number;
+  personalLists?: number;
   pendingAniListChanges: number;
 }
 
@@ -293,13 +294,24 @@ export function BackupSettingsCard(
                 <dd>{preview.activities}</dd>
               </div>
               <div>
+                <dt>Personal lists</dt>
+                <dd>{preview.personalLists ?? 0}</dd>
+              </div>
+              <div>
                 <dt>AniList queue</dt>
                 <dd>{preview.pendingAniListChanges}</dd>
               </div>
             </dl>
             <p>
-              This replaces the current Library, Activity, counters, and AniList
-              queue. Download the current backup first if you may need it again.
+              This replaces the current Library, personal lists, Activity,
+              counters, and AniList queue. Download the current backup first if
+              you may need it again.
+            </p>
+            <p>
+              Restoring pauses sharing. Backups do not include sharing
+              credentials or list read links. Existing shared copies can remain
+              visible until the hub confirms removal; restoring is not remote
+              erasure.
             </p>
             {anilistConnected && (
               <p className="backup-restore-warning" role="alert">

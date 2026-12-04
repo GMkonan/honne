@@ -1,0 +1,183 @@
+.personal-list-dialog button {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 7px 10px;
+  border: 1px solid var(--surface-2);
+  border-radius: 4px;
+  background: var(--base);
+  font-size: 13px;
+  cursor: pointer;
+}
+.personal-list-dialog button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.personal-list-dialog .primary {
+  background: var(--blue);
+  color: var(--crust);
+}
+.modal.personal-list-dialog {
+  width: min(1060px, 100%);
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.personal-list-dialog form,
+.personal-list-dialog fieldset {
+  min-width: 0;
+}
+.modal.personal-list-dialog form {
+  display: block;
+  padding: 0;
+}
+.personal-list-dialog fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.personal-list-editor-body,
+.personal-list-delete-body {
+  padding: 20px;
+}
+.personal-list-fields,
+.personal-list-fields label,
+.personal-list-search label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.personal-list-fields {
+  gap: 14px;
+}
+.personal-list-dialog input,
+.personal-list-dialog textarea,
+.personal-list-dialog select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  color: inherit;
+  background: var(--base);
+  border: 1px solid var(--surface-2);
+  border-radius: 5px;
+  font: inherit;
+}
+.personal-list-dialog textarea {
+  resize: vertical;
+}
+.personal-list-picker {
+  display: grid;
+  gap: 24px;
+  margin-top: 24px;
+}
+.personal-list-picker legend {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.personal-list-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.personal-list-candidate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 12px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 4px;
+}
+.personal-list-candidate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+  min-width: 0;
+  border: 2px solid transparent;
+  background: transparent;
+  text-align: left;
+}
+.personal-list-candidate[aria-pressed="true"] {
+  border-color: var(--mauve);
+}
+.personal-list-candidate > svg {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 2px;
+  color: white;
+  background: #333;
+  border-radius: 50%;
+}
+.personal-list-candidate .favorite-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+.personal-list-candidate > span:last-of-type {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.personal-list-order ol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+}
+.personal-list-order li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.personal-list-order .favorite-cover {
+  width: 30px;
+  height: 45px;
+}
+.personal-list-order .favorite-cover > span {
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.personal-list-order li > span {
+  overflow-wrap: anywhere;
+}
+.personal-list-order li > div {
+  display: flex;
+  gap: 2px;
+}
+.personal-list-order button {
+  padding: 4px;
+}
+.personal-list-dialog-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--surface-2);
+  background: var(--mantle);
+}
+.personal-list-dialog-footer button {
+  padding: 8px 14px;
+}
+@media (min-width: 600px) {
+  .personal-list-search {
+    grid-template-columns: minmax(0, 1fr) 130px;
+  }
+}
+@media (min-width: 850px) {
+  .personal-list-picker {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, .7fr);
+  }
+}

@@ -104,6 +104,8 @@ type app struct {
 	anilist     *aniListSync
 	imageClient *http.Client
 	config      config
+	community   *communityPublisher
+	listSharing *listSharingPublisher
 }
 
 func main() {
@@ -144,6 +146,14 @@ func runBackend(ctx context.Context) (err error) {
 
 func applicationHandler(application *app, cfg config) http.Handler {
 	mux := http.NewServeMux()
+	if application.community == nil {
+		application.community = newCommunityPublisher(cfg, application.store)
+	}
+	application.community.register(mux)
+	if application.listSharing == nil {
+		application.listSharing = newListSharingPublisher(application.community)
+	}
+	application.listSharing.register(mux)
 	mux.HandleFunc("GET /api/health", application.health)
 	mux.HandleFunc("GET /api/auth/check", application.authCheck)
 	mux.HandleFunc("GET /api/profile", application.getProfile)
@@ -162,6 +172,11 @@ func applicationHandler(application *app, cfg config) http.Handler {
 	mux.HandleFunc("GET /api/media", application.listMedia)
 	mux.HandleFunc("GET /api/activity", application.listActivity)
 	mux.HandleFunc("GET /api/backup", application.downloadBackup)
+	mux.HandleFunc("GET /api/lists", application.getPersonalLists)
+	mux.HandleFunc("GET /api/lists/{id}", application.getPersonalList)
+	mux.HandleFunc("POST /api/lists", application.savePersonalList)
+	mux.HandleFunc("PUT /api/lists/{id}", application.savePersonalList)
+	mux.HandleFunc("DELETE /api/lists/{id}", application.deletePersonalList)
 	mux.HandleFunc("POST /api/backup/preview", application.previewBackupRestore)
 	mux.HandleFunc("POST /api/backup/restore", application.restoreBackup)
 	mux.HandleFunc("GET /api/images/cover", application.proxyImage)
@@ -184,6 +199,25 @@ func applicationHandler(application *app, cfg config) http.Handler {
 }
 
 func serveApplication(ctx context.Context, cfg config, application *app) error {
+	if application.community == nil {
+		application.community = newCommunityPublisher(cfg, application.store)
+	}
+	if application.listSharing == nil {
+		application.listSharing = newListSharingPublisher(application.community)
+	}
+	communityCtx, cancelCommunity := context.WithCancel(context.Background())
+	communityDone := make(chan struct{})
+	listSharingDone := make(chan struct{})
+	go func() { defer close(listSharingDone); application.listSharing.run(communityCtx) }()
+	go func() {
+		defer close(communityDone)
+		application.community.run(communityCtx)
+	}()
+	defer func() {
+		cancelCommunity()
+		<-communityDone
+		<-listSharingDone
+	}()
 	workerCtx, cancelWorker := context.WithCancel(context.Background())
 	workerDone := make(chan struct{})
 	go func() {
@@ -419,6 +453,7 @@ func (a *app) deleteMedia(w http.ResponseWriter, r *http.Request) {
 	originalActivities := slices.Clone(a.store.activities)
 	originalFavorites := slices.Clone(a.store.favoriteMediaIDs)
 	originalTopNine := slices.Clone(a.store.topNineMediaIDs)
+	originalLists := clonePersonalLists(a.store.personalLists)
 	originalNextJobID := a.store.nextJobID
 	originalNextActivityID := a.store.nextActivityID
 	deleted := a.store.items[index]
@@ -428,6 +463,7 @@ func (a *app) deleteMedia(w http.ResponseWriter, r *http.Request) {
 	a.store.items = slices.Delete(a.store.items, index, index+1)
 	a.store.favoriteMediaIDs = slices.DeleteFunc(a.store.favoriteMediaIDs, func(favoriteID int) bool { return favoriteID == id })
 	a.store.topNineMediaIDs = slices.DeleteFunc(a.store.topNineMediaIDs, func(selectedID int) bool { return selectedID == id })
+	a.store.removePersonalListMembershipsLocked(id)
 	a.store.appendActivityLocked(Activity{
 		MediaID: deleted.ID, Title: deleted.Title, MediaType: deleted.Type, Action: "deleted",
 		Changes: ActivityChanges{FromStatus: deleted.Status}, OccurredAt: time.Now().UTC(),
@@ -439,6 +475,7 @@ func (a *app) deleteMedia(w http.ResponseWriter, r *http.Request) {
 		a.store.activities = originalActivities
 		a.store.favoriteMediaIDs = originalFavorites
 		a.store.topNineMediaIDs = originalTopNine
+		a.store.personalLists = originalLists
 		a.store.nextJobID = originalNextJobID
 		a.store.nextActivityID = originalNextActivityID
 	}
@@ -696,7 +733,7 @@ func cors(next http.Handler, allowedOrigin string) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 		}
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Honne-Restore-Confirmation")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Honne-Restore-Confirmation, X-Honne-Public-Profile")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)

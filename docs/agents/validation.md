@@ -3,13 +3,13 @@
 Run validation from the repository root.
 
 ```yaml
-format: test -z "$(gofmt -l backend/*.go)" && (cd frontend && deno fmt --check src/ vite.config.ts vitest.config.ts) && deno fmt --check .github/release/package.json .github/release/*.mjs .github/release/test/*.mjs
-lint: (cd backend && go vet ./...) && (cd frontend && deno task lint) && deno lint .github/release/*.mjs .github/release/test/*.mjs
-typecheck: cd frontend && deno task typecheck
+format: test -z "$(gofmt -l backend/*.go hub/backend/*.go)" && (cd frontend && deno fmt --check src/ vite.config.ts vitest.config.ts) && (cd hub/frontend && deno fmt --check src/ vite.config.ts vitest.config.ts) && deno fmt --check .github/release/package.json .github/release/*.mjs .github/release/test/*.mjs
+lint: (cd backend && go vet ./...) && (cd hub/backend && go vet ./...) && (cd frontend && deno task lint) && (cd hub/frontend && deno task lint) && deno lint .github/release/*.mjs .github/release/test/*.mjs
+typecheck: (cd frontend && deno task typecheck) && (cd hub/frontend && deno task typecheck)
 audit: npm --prefix .github/release audit
-test: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' && npm --prefix .github/release run check && (cd backend && go test -race ./...) && (cd frontend && deno task test)
-build: cd frontend && deno task build
-compose: docker compose config --quiet
+test: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' && npm --prefix .github/release run check && (cd backend && go test -race ./...) && (cd hub/backend && go test -race ./...) && (cd frontend && deno task test) && (cd hub/frontend && deno task test)
+build: (cd frontend && deno task build) && (cd hub/frontend && deno task build)
+compose: docker compose config --quiet && docker compose --env-file hub/demo.env -p honne-community-demo -f hub/compose.yaml -f hub/demo.compose.yaml config --quiet && docker compose --env-file hub/.env.example -p honne-community -f hub/compose.yaml config --quiet
 guidelines:
   - AGENTS.md
   - GUIDELINES.md
@@ -48,3 +48,11 @@ that validation passed.
 Do not use a bare `! command` as an assertion under `set -e`: Bash exempts
 negated commands from errexit. Use an explicit `if ...; then ...; exit 1; fi`
 when a matching check must stop validation or release publication.
+
+For browser overflow checks, compare `document.documentElement.scrollWidth`
+against `document.documentElement.clientWidth`, not `window.innerWidth`:
+classic scrollbars consume layout space. Record the actual CSS viewport and
+device pixel ratio, not just the requested emulation size. Verify 320 px,
+tablet, desktop, and a 200%-equivalent viewport on both community surfaces.
+Use one automation handle per actual browser target so emulation state does
+not race between named handles.

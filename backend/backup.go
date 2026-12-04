@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ type backupPreview struct {
 	Version               int `json:"version"`
 	Items                 int `json:"items"`
 	Activities            int `json:"activities"`
+	PersonalLists         int `json:"personalLists"`
 	PendingAniListChanges int `json:"pendingAniListChanges"`
 }
 
@@ -24,6 +26,7 @@ func previewForSnapshot(snapshot persistedStore) backupPreview {
 		Version:               snapshot.Version,
 		Items:                 len(snapshot.Items),
 		Activities:            len(snapshot.Activities),
+		PersonalLists:         len(snapshot.PersonalLists),
 		PendingAniListChanges: len(snapshot.SyncJobs),
 	}
 }
@@ -31,7 +34,7 @@ func previewForSnapshot(snapshot persistedStore) backupPreview {
 func (s *store) backupSnapshot() ([]byte, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.marshalSnapshotLocked()
+	return json.MarshalIndent(portableCommunitySnapshot(s.snapshotLocked()), "", "  ")
 }
 
 func (a *app) downloadBackup(w http.ResponseWriter, _ *http.Request) {
@@ -104,10 +107,22 @@ func (a *app) restoreBackup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	a.store.mu.Lock()
+	if a.store.communityCancel != nil {
+		a.store.communityCancel()
+	}
+	if a.store.listSharingCancel != nil {
+		a.store.listSharingCancel()
+	}
+	a.store.mu.Unlock()
+	a.store.publicationMu.Lock()
+	defer a.store.publicationMu.Unlock()
 
 	a.store.mu.Lock()
 	original := a.store.cloneSnapshotLocked()
 	a.store.restoreSnapshotLocked(snapshot)
+	a.store.pauseCommunityForRestoreLocked(original.Community)
+	a.store.pauseListSharingForRestoreLocked(original.ListSharing)
 	if err := a.store.persistLocked(); err != nil {
 		a.store.restoreSnapshotLocked(original)
 		a.store.mu.Unlock()

@@ -3,4 +3,7 @@ dist/
 .opencode/
 backend/data/*.json
 backend/data/*.tmp
+backend/data/*.db*
+hub/backend/data/
+hub/data/
 .env

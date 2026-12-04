@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "./App.tsx";
 import type { StartPage } from "./appPreferences.ts";
-import { disconnectedAniList, mediaItems } from "./test/fixtures.ts";
+import {
+  disconnectedAniList,
+  mediaItems,
+  unavailablePublicProfile,
+} from "./test/fixtures.ts";
 import { createFetchRouter } from "./test/fetch-router.ts";
 
 function bootstrap(startPage: StartPage = "library") {
@@ -16,6 +20,8 @@ function bootstrap(startPage: StartPage = "library") {
       catEnabled: false,
     })
     .json("GET", "/api/preferences", { startPage })
+    .json("GET", "/api/lists", [])
+    .json("GET", "/api/public-profile", unavailablePublicProfile)
     .json("GET", "/api/media", mediaItems)
     .json("GET", "/api/favorites", { mediaIds: [] })
     .json("GET", "/api/activity?limit=100", [])

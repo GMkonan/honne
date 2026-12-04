@@ -1,10 +1,13 @@
+import { personalListsHash } from "../appNavigation.ts";
+
 interface LibrarySectionNavProps {
-  active: "overview" | "library" | "monthly_log";
+  active: "overview" | "library" | "lists" | "monthly_log";
 }
 
 const sections = [
   { id: "overview", label: "Overview", href: "#library" },
   { id: "library", label: "Library", href: "#library/list" },
+  { id: "lists", label: "Lists", href: personalListsHash() },
   { id: "monthly_log", label: "Monthly Log", href: "#monthly-log" },
 ] as const;
 
