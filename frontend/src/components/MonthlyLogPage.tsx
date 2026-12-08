@@ -1,13 +1,11 @@
-import {
-  CalendarDays,
-  ChevronDown,
-  Download,
-  RotateCcw,
-  Share2,
-  Star,
-} from "lucide-react";
+import { CalendarDays, Download, RotateCcw, Share2, Star } from "lucide-react";
 import { useState } from "react";
-import { LibrarySectionNav } from "./LibrarySectionNav.tsx";
+import {
+  ActionButton,
+  LibraryPage,
+  PageHeading,
+  SelectField,
+} from "./PageUI.tsx";
 import {
   buildMonthlyLog,
   type MonthlyLogActivity,
@@ -122,20 +120,12 @@ export function MonthlyLogPage(
   }
 
   return (
-    <main
-      className="page-container standalone-page monthly-log-page"
-      tabIndex={-1}
-    >
-      <LibrarySectionNav active="monthly_log" />
-      <header className="page-heading monthly-log-heading">
-        <div>
-          <span className="eyebrow">PREVIOUS MONTH</span>
-          <h2>Monthly Log</h2>
-          <p>
-            A record of what you finished and revisited last month.
-          </p>
-        </div>
-      </header>
+    <LibraryPage active="monthly_log" className="monthly-log-page">
+      <PageHeading
+        title="Monthly Log"
+        eyebrow="Previous month"
+        description="A record of what you finished and revisited last month."
+      />
 
       <section className="monthly-log-toolbar" aria-label="Monthly Log export">
         <div className="monthly-log-period">
@@ -145,25 +135,21 @@ export function MonthlyLogPage(
             <strong>{month}</strong>
           </span>
         </div>
-        <label className="monthly-log-media-filter">
-          <span>Media type</span>
-          <span className="monthly-log-select">
-            <select
-              value={mediaType}
-              onChange={(event) => {
-                setMediaType(event.target.value as MonthlyLogMediaType);
-                setImageFeedback("");
-              }}
-            >
-              {mediaTypeOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={15} aria-hidden="true" />
-          </span>
-        </label>
+        <SelectField
+          label="Media type"
+          className="monthly-log-media-filter"
+          value={mediaType}
+          onChange={(value) => {
+            setMediaType(value as MonthlyLogMediaType);
+            setImageFeedback("");
+          }}
+        >
+          {mediaTypeOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
         <dl className="monthly-log-summary">
           <div>
             <dt>Titles</dt>
@@ -179,24 +165,22 @@ export function MonthlyLogPage(
           </div>
         </dl>
         <div className="monthly-log-export-actions">
-          <button
-            type="button"
-            className="primary-button"
+          <ActionButton
+            variant="primary"
             disabled={summary.entries.length === 0 || !!imageWorking}
             onClick={() => void exportImage("download")}
           >
             <Download size={15} />
             {imageWorking === "download" ? "Creating…" : "Download PNG"}
-          </button>
+          </ActionButton>
           {typeof navigator.share === "function" && (
-            <button
-              type="button"
+            <ActionButton
               disabled={summary.entries.length === 0 || !!imageWorking}
               onClick={() => void exportImage("share")}
             >
               <Share2 size={15} />
               {imageWorking === "share" ? "Creating…" : "Share"}
-            </button>
+            </ActionButton>
           )}
         </div>
         {imageFeedback && (
@@ -214,13 +198,12 @@ export function MonthlyLogPage(
           ? (
             <div className="page-empty" role="status">
               <p>{error}</p>
-              <button
-                type="button"
-                className="primary-button"
+              <ActionButton
+                variant="primary"
                 onClick={onRetry}
               >
                 <RotateCcw size={15} /> Retry
-              </button>
+              </ActionButton>
             </div>
           )
           : (
@@ -311,6 +294,6 @@ export function MonthlyLogPage(
             </article>
           )}
       </section>
-    </main>
+    </LibraryPage>
   );
 }

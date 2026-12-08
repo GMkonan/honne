@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { House } from "lucide-react";
 import {
   type AppPreferences,
+  defaultStartPage,
   isStartPage,
   type StartPage,
   startPageOptions,
@@ -11,7 +12,7 @@ import "./StartPageSettingsCard.css";
 
 export function StartPageSettingsCard() {
   const [saved, setSaved] = useState<AppPreferences | null>(null);
-  const [selected, setSelected] = useState<StartPage>("overview");
+  const [selected, setSelected] = useState<StartPage>(defaultStartPage);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [generation, setGeneration] = useState(0);
@@ -88,6 +89,7 @@ export function StartPageSettingsCard() {
         <h2 id="start-page-settings-title">Start page</h2>
         <p id="start-page-settings-help">
           Choose the initial tab for all devices. Direct links stay unchanged.
+          Library is the default when no preference has been saved.
         </p>
         <form className="start-page-settings-form" onSubmit={handleSave}>
           <label className="start-page-settings-field" htmlFor="start-page">

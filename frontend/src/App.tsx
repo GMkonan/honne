@@ -9,7 +9,6 @@ import {
 import {
   BookOpen,
   Check,
-  ChevronDown,
   CirclePlus,
   Clapperboard,
   Clock3,
@@ -80,7 +79,13 @@ import {
 import { MediaDetailPage } from "./components/MediaDetailPage.tsx";
 import { ProviderAttribution } from "./components/ProviderAttribution.tsx";
 import { MonthlyLogPage } from "./components/MonthlyLogPage.tsx";
-import { LibrarySectionNav } from "./components/LibrarySectionNav.tsx";
+import {
+  ActionButton,
+  LibraryPage,
+  PageHeading,
+  SearchField,
+  SelectField,
+} from "./components/PageUI.tsx";
 import { LibraryMediaFilter } from "./components/LibraryMediaFilter.tsx";
 import { LibraryCover } from "./components/LibraryCover.tsx";
 import { LibraryHero, type PublicProfile } from "./components/LibraryHero.tsx";
@@ -1808,7 +1813,7 @@ function App() {
         </main>
       )}
 
-      {(view === "overview" || (view === "library" && !inList) ||
+      {(view === "overview" || view === "library" || view === "lists" ||
         view === "favorites" ||
         view === "monthly_log") && (
         <LibraryHero
@@ -1855,14 +1860,12 @@ function App() {
 
       {view === "library" && (
         <>
-          <main
-            className={`page-container content${
-              inList ? " personal-list-view" : ""
-            }`}
+          <LibraryPage
+            active={inList ? "lists" : "library"}
+            className={inList ? "personal-list-view" : ""}
             id="filters"
-            tabIndex={-1}
           >
-            <LibrarySectionNav active={inList ? "lists" : "library"} />
+            {!inList && <PageHeading title="Library" />}
             {inList && (
               <PersonalListHeading
                 controller={libraryLists}
@@ -1883,19 +1886,17 @@ function App() {
                     role="search"
                     aria-label={inList ? "List titles" : "Library collection"}
                   >
-                    <label className="library-search">
-                      <Search size={18} aria-hidden="true" />
-                      <input
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder={inList
-                          ? "Search this list…"
-                          : "Search your library..."}
-                        aria-label={inList
-                          ? "Search this list"
-                          : "Search your library"}
-                      />
-                    </label>
+                    <SearchField
+                      type="text"
+                      value={search}
+                      onChange={setSearch}
+                      placeholder={inList
+                        ? "Search this list…"
+                        : "Search your library..."}
+                      label={inList
+                        ? "Search this list"
+                        : "Search your library"}
+                    />
                   </div>
                   <div className="library-toolbar library-list-toolbar">
                     <LibraryListHeading
@@ -1903,37 +1904,30 @@ function App() {
                       count={filtered.length}
                     />
                     <div className="collection-controls">
-                      <label className="toolbar-sort">
-                        <span>Sort</span>
-                        <span className="toolbar-select-control">
-                          <select
-                            value={activeSort}
-                            onChange={(event) => {
-                              const value = event.target.value;
-                              if (inList && value === "list") {
-                                setListSortBy(value);
-                              } else if (
-                                value === "recent" || value === "added" ||
-                                value === "title" || value === "rating"
-                              ) {
-                                if (inList) setListSortBy(value);
-                                else setSortBy(value);
-                              }
-                            }}
-                          >
-                            {inList && <option value="list">List order</option>}
-                            <option value="recent">Recently updated</option>
-                            <option value="added">Recently added</option>
-                            <option value="title">Title A–Z</option>
-                            <option value="rating">Highest rated</option>
-                          </select>
-                          <ChevronDown size={15} aria-hidden="true" />
-                        </span>
-                      </label>
+                      <SelectField
+                        label="Sort"
+                        hideLabel={inList}
+                        value={activeSort}
+                        onChange={(value) => {
+                          if (inList && value === "list") {
+                            setListSortBy(value);
+                          } else if (
+                            value === "recent" || value === "added" ||
+                            value === "title" || value === "rating"
+                          ) {
+                            if (inList) setListSortBy(value);
+                            else setSortBy(value);
+                          }
+                        }}
+                      >
+                        {inList && <option value="list">List order</option>}
+                        <option value="recent">Recently updated</option>
+                        <option value="added">Recently added</option>
+                        <option value="title">Title A–Z</option>
+                        <option value="rating">Highest rated</option>
+                      </SelectField>
                       {!inList && (
-                        <button
-                          type="button"
-                          className="clear-filters"
+                        <ActionButton
                           disabled={activeType === "all" &&
                             activeStatus === "all" && !search}
                           onClick={() => {
@@ -1944,7 +1938,7 @@ function App() {
                           title="Clear media type, status, and search filters"
                         >
                           <RotateCcw size={13} /> Clear filters
-                        </button>
+                        </ActionButton>
                       )}
                     </div>
                   </div>
@@ -1954,7 +1948,7 @@ function App() {
                   libraryError={libraryError}
                 />
                 {error && (
-                  <div className="error-banner">
+                  <div className="error-banner" role="alert">
                     <span>{error}</span>
                     <button
                       type="button"
@@ -2037,7 +2031,7 @@ function App() {
                   )}
               </section>
             </div>
-          </main>
+          </LibraryPage>
         </>
       )}
 
@@ -2271,11 +2265,12 @@ function ActivityPage(
       className="page-container standalone-page activity-page"
       tabIndex={-1}
     >
-      <header className="page-heading">
-        <span className="eyebrow">JOURNAL</span>
-        <h1>Activity</h1>
-        <p>A local history of the titles you add, finish, rate, and revisit.</p>
-      </header>
+      <PageHeading
+        title="Activity"
+        level={1}
+        eyebrow="Journal"
+        description="A local history of the titles you add, finish, rate, and revisit."
+      />
       {loading
         ? <div className="page-empty">Loading your journal…</div>
         : activities.length === 0
@@ -2354,14 +2349,12 @@ function SettingsPage(
 
   return (
     <main className="page-container standalone-page settings-page">
-      <header className="page-heading">
-        <span className="eyebrow">HONNE CONFIGURATION</span>
-        <h1>Settings</h1>
-        <p>
-          Manage integrations, backups, and the way this installation handles
-          your data.
-        </p>
-      </header>
+      <PageHeading
+        title="Settings"
+        level={1}
+        eyebrow="Honne configuration"
+        description="Manage integrations, backups, and the way this installation handles your data."
+      />
       <StartPageSettingsCard key={preferencesGeneration} />
       <ProfilePictureSettingsCard
         avatarUrl={profile.avatarUrl}

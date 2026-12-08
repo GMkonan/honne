@@ -96,58 +96,94 @@ describe("Installation start page", () => {
     },
   );
 
-  it("does not apply a stale preference after the user navigates during startup", async () => {
-    globalThis.history.replaceState(null, "", "/");
-    const router = bootstrap();
-    let finish: ((response: Response) => void) | undefined;
-    let signal: AbortSignal | undefined;
-    router.json("GET", "/api/preferences", (request: Request) => {
-      signal = request.signal;
-      return new Promise<Response>((resolve) => finish = resolve);
-    });
-    const user = userEvent.setup();
-    render(<App />);
-    expect(screen.getByRole("main", { name: "Opening Honne" })).not.toBeNull();
-    await user.click(
-      within(screen.getByRole("navigation", { name: "Primary navigation" }))
-        .getByRole("link", { name: "Activity" }),
-    );
-    expect(await screen.findByRole("heading", { name: "Activity" })).not
-      .toBeNull();
-    expect(signal?.aborted).toBe(true);
-    await act(() =>
-      Promise.resolve(finish?.(Response.json({ startPage: "library" })))
-    );
-    expect(globalThis.location.hash).toBe("#activity");
-    expect(screen.getByRole("heading", { name: "Activity" })).not.toBeNull();
-    expect(screen.queryByRole("heading", { name: "Your collection" }))
-      .toBeNull();
-  });
+  it.each(["success", "failure"])(
+    "does not apply a stale preference %s after the user navigates during startup",
+    async (outcome) => {
+      globalThis.history.replaceState(null, "", "/");
+      const router = bootstrap();
+      let finish: ((response: Response) => void) | undefined;
+      let fail: ((reason: Error) => void) | undefined;
+      let signal: AbortSignal | undefined;
+      router.json("GET", "/api/preferences", (request: Request) => {
+        signal = request.signal;
+        return new Promise<Response>((resolve, reject) => {
+          finish = resolve;
+          fail = reject;
+        });
+      });
+      const user = userEvent.setup();
+      render(<App />);
+      expect(screen.getByRole("main", { name: "Opening Honne" })).not
+        .toBeNull();
+      await user.click(
+        within(screen.getByRole("navigation", { name: "Primary navigation" }))
+          .getByRole("link", { name: "Activity" }),
+      );
+      expect(await screen.findByRole("heading", { name: "Activity" })).not
+        .toBeNull();
+      expect(signal?.aborted).toBe(true);
+      await act(() =>
+        Promise.resolve(
+          outcome === "failure"
+            ? fail?.(new Error("Preferences unavailable"))
+            : finish?.(Response.json({ startPage: "library" })),
+        )
+      );
+      expect(globalThis.location.hash).toBe("#activity");
+      expect(screen.getByRole("heading", { name: "Activity" })).not.toBeNull();
+      expect(screen.queryByRole("heading", { name: "Your collection" }))
+        .toBeNull();
+    },
+  );
 
-  it("falls back to Overview with an accessible error while preserving collection data", async () => {
-    globalThis.history.replaceState(null, "", "/");
-    const router = bootstrap();
-    router.json(
-      "GET",
-      "/api/preferences",
-      { error: "Preferences unavailable" },
-      503,
-    );
-    const user = userEvent.setup();
-    render(<App />);
-    expect(await screen.findByRole("heading", { name: "Overview" })).not
-      .toBeNull();
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "Could not load your start page. Showing Overview. Preferences unavailable",
-    );
-    await user.click(
-      within(screen.getByRole("navigation", { name: "Library sections" }))
-        .getByRole("link", { name: "Library" }),
-    );
-    expect(
-      await screen.findByRole("button", { name: /^View details for Dune/ }),
-    ).not.toBeNull();
-  });
+  it.each([
+    {
+      failure: "unavailable",
+      body: { error: "Preferences unavailable" },
+      status: 503,
+    },
+    { failure: "invalid", body: { startPage: "settings" }, status: 200 },
+    { failure: "network", body: {}, status: 200 },
+  ])(
+    "falls back to Library after $failure preference reads without saving over the stored choice",
+    async ({ failure, body, status }) => {
+      globalThis.history.replaceState(
+        { preserved: true },
+        "",
+        "/?return=connected",
+      );
+      const historyLength = globalThis.history.length;
+      const router = bootstrap();
+      router.json(
+        "GET",
+        "/api/preferences",
+        failure === "network"
+          ? () => {
+            throw new Error("Network unavailable");
+          }
+          : body,
+        status,
+      );
+      render(<App />);
+      expect(await screen.findByRole("heading", { name: "Your collection" }))
+        .not
+        .toBeNull();
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "Could not load your start page. Showing Library.",
+      );
+      expect(globalThis.location.hash).toBe("#library/list");
+      expect(globalThis.location.search).toBe("?return=connected");
+      expect(globalThis.history.state).toEqual({ preserved: true });
+      expect(globalThis.history.length).toBe(historyLength);
+      expect(
+        router.fetch.mock.calls.filter(([, init]) => init?.method === "PUT"),
+      )
+        .toHaveLength(0);
+      expect(
+        await screen.findByRole("button", { name: /^View details for Dune/ }),
+      ).not.toBeNull();
+    },
+  );
 
   it("saves without leaving Settings and uses the confirmed choice on a fresh root opening", async () => {
     globalThis.history.replaceState(null, "", "/#settings");

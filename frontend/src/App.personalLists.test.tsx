@@ -30,6 +30,7 @@ function bootstrap(lists: PersonalList[] = [sampleList], status = 200) {
     .json("GET", "/api/media", mediaItems)
     .json("GET", "/api/favorites", { mediaIds: [] })
     .json("GET", "/api/activity?limit=100", [])
+    .json("GET", "/api/activity?limit=500", [])
     .json("GET", "/api/integrations/anilist", disconnectedAniList)
     .json("GET", "/api/lists", lists, status);
   vi.stubGlobal("fetch", router.fetch);
@@ -87,6 +88,7 @@ describe("Personal lists navigation", () => {
   });
 
   it.each([
+    { hash: "#library", heading: "Overview", canonical: "#library" },
     {
       hash: "#library/list",
       heading: "Your collection",
@@ -103,20 +105,109 @@ describe("Personal lists navigation", () => {
       heading: "Our list",
       canonical: "#library/list?list=7",
     },
+    { hash: "#favorites", heading: "Overview", canonical: "#favorites" },
+    {
+      hash: "#monthly-log",
+      heading: "Monthly Log",
+      canonical: "#monthly-log",
+    },
   ])(
-    "opens $hash on load and reload without losing its route",
+    "keeps the shared profile layout and $hash route on load and reload",
     async ({ hash, heading, canonical }) => {
       globalThis.history.replaceState(null, "", `/${hash}`);
-      bootstrap();
-      const first = render(<App />);
-      expect(await screen.findByRole("heading", { name: heading })).not
-        .toBeNull();
-      expect(globalThis.location.hash).toBe(canonical);
-      first.unmount();
+      const profile = {
+        name: "My Library",
+        avatarUrl: "/api/profile/avatar",
+        bannerUrl: "/api/profile/banner",
+        catEnabled: false,
+      };
+      bootstrap().json("GET", "/api/profile", profile);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const page = render(<App />);
+        expect(await screen.findByRole("heading", { name: heading })).not
+          .toBeNull();
+        expect(globalThis.location.hash).toBe(canonical);
+        const hero = await screen.findByRole("region", { name: profile.name });
+        expect(screen.getAllByRole("region", { name: profile.name }))
+          .toHaveLength(1);
+        expect(hero.style.backgroundImage).toContain(profile.bannerUrl);
+        expect(
+          within(hero).getByRole("img", { name: `${profile.name} profile` })
+            .getAttribute("src"),
+        ).toBe(profile.avatarUrl);
+        await waitFor(() =>
+          expect(hero.getAttribute("aria-busy")).toBe("false")
+        );
+        expect(
+          within(hero).getAllByRole("definition").map((stat) =>
+            stat.textContent
+          ),
+        ).toEqual(["3", "1"]);
+        const main = screen.getByRole("main");
+        expect(main.classList.contains("page-container")).toBe(true);
+        expect(main.classList.contains("library-page")).toBe(true);
+        expect(
+          within(main).getAllByRole("navigation", { name: "Library sections" }),
+        )
+          .toHaveLength(1);
+        expect(
+          hero.querySelector(".hero-content")?.classList.contains(
+            "page-container",
+          ),
+        )
+          .toBe(true);
+        expect(
+          hero.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+          .toBeTruthy();
+        page.unmount();
+      }
+    },
+  );
+
+  it.each(["#lists", "#library/list?list=7"])(
+    "keeps the profile loading state above %s without hiding its content",
+    async (hash) => {
+      globalThis.history.replaceState(null, "", `/${hash}`);
+      let finish: ((response: Response) => void) | undefined;
+      bootstrap().json(
+        "GET",
+        "/api/profile",
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      );
       render(<App />);
-      expect(await screen.findByRole("heading", { name: heading })).not
-        .toBeNull();
-      expect(globalThis.location.hash).toBe(canonical);
+      expect(
+        await screen.findByRole("heading", {
+          name: hash === "#lists" ? "Your lists" : "Our list",
+        }),
+      ).not.toBeNull();
+      const hero = screen.getByRole("region", { name: "Your library" });
+      expect(hero.getAttribute("aria-busy")).toBe("true");
+      expect(within(hero).getByRole("img", { name: "Loading Library profile" }))
+        .not.toBeNull();
+      await act(() =>
+        Promise.resolve(
+          finish?.(Response.json({
+            name: "My Library",
+            avatarUrl: "",
+            bannerUrl: "",
+            catEnabled: false,
+          })),
+        )
+      );
+      expect(await screen.findByRole("region", { name: "My Library" })).toBe(
+        hero,
+      );
+      expect(hero.getAttribute("aria-busy")).toBe("false");
+      expect(
+        within(hero).getByRole("img", {
+          name: "My Library default profile mark",
+        }),
+      )
+        .not.toBeNull();
     },
   );
 
@@ -128,18 +219,20 @@ describe("Personal lists navigation", () => {
     await screen.findByRole("search", {
       name: "Library collection",
     });
+    const hero = await screen.findByRole("region", { name: "My Library" });
     await user.click(
       within(screen.getByRole("navigation", { name: "Library sections" }))
         .getByRole("link", { name: "Lists" }),
     );
     await screen.findByRole("heading", { name: "Your lists" });
     expect(globalThis.location.hash).toBe("#lists");
-    expect(screen.queryByRole("heading", { name: "My Library" })).toBeNull();
+    expect(screen.getByRole("region", { name: "My Library" })).toBe(hero);
     vi.mocked(globalThis.scrollTo).mockClear();
     await user.click(
       await screen.findByRole("link", { name: /Open list Our list/ }),
     );
     await screen.findByRole("heading", { level: 1, name: "Our list" });
+    expect(screen.getByRole("region", { name: "My Library" })).toBe(hero);
     expect(globalThis.scrollTo).toHaveBeenCalledWith({
       top: 0,
       behavior: "instant",

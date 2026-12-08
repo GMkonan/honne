@@ -18,6 +18,7 @@ describe("Start page settings", () => {
     render(<StartPageSettingsCard />);
     const select = screen.getByRole("combobox", { name: "Initial tab" });
     expect(select).toHaveProperty("disabled", true);
+    expect(select).toHaveProperty("value", "library");
     expect(
       screen.getByRole("region", { name: "Start page" }).getAttribute(
         "aria-busy",
@@ -101,6 +102,7 @@ describe("Start page settings", () => {
     );
     const select = screen.getByRole("combobox", { name: "Initial tab" });
     expect(select).toHaveProperty("disabled", true);
+    expect(select).toHaveProperty("value", "library");
     expect(screen.getByRole("button", { name: "Save start page" }))
       .toHaveProperty("disabled", true);
     router.json("GET", "/api/preferences", { startPage: "monthly_log" });

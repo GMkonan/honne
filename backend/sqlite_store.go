@@ -231,7 +231,7 @@ func migrateSQLiteSchema(path string) error {
 			"CREATE TABLE store_meta (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), json_version INTEGER NOT NULL CHECK (json_version BETWEEN 1 AND 11), next_media_id INTEGER NOT NULL CHECK (next_media_id > 0), next_job_id INTEGER NOT NULL CHECK (next_job_id > 0), next_activity_id INTEGER NOT NULL CHECK (next_activity_id > 0))",
 			"INSERT INTO store_meta SELECT singleton, 11, next_media_id, next_job_id, next_activity_id FROM store_meta_v5",
 			"DROP TABLE store_meta_v5",
-			"CREATE TABLE app_preferences (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), start_page TEXT NOT NULL DEFAULT 'overview' CHECK (start_page IN ('overview', 'library', 'monthly_log', 'activity')))",
+			"CREATE TABLE app_preferences (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), start_page TEXT NOT NULL DEFAULT 'library' CHECK (start_page IN ('overview', 'library', 'monthly_log', 'activity')))",
 			"INSERT INTO app_preferences (singleton) VALUES (1)",
 			"PRAGMA user_version = 6",
 		}); err != nil {

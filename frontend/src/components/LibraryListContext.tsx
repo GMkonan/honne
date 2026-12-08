@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { personalListHash, personalListsHash } from "../appNavigation.ts";
 import type { LibraryListsController } from "../useLibraryLists.ts";
+import { ActionButton, PageHeading } from "./PageUI.tsx";
 import "./PersonalLists.css";
 
 export function PersonalListHeading(
@@ -30,8 +31,13 @@ export function PersonalListHeading(
           <ArrowLeft size={14} aria-hidden="true" />All lists
         </a>
       </nav>
-      <div className="personal-list-detail-heading">
-        <div className="personal-list-detail-copy">
+      <PageHeading
+        id={headingID}
+        title={list?.name || "List"}
+        level={1}
+        className="personal-list-detail-heading"
+        description={list?.description}
+        eyebrow={
           <div className="personal-list-detail-meta">
             <span>
               <LockKeyhole size={12} aria-hidden="true" />Private list
@@ -43,48 +49,42 @@ export function PersonalListHeading(
               </span>
             )}
           </div>
-          <h1 id={headingID}>{list?.name || "List"}</h1>
-          {list?.description && <p>{list.description}</p>}
-        </div>
-        {list && (
+        }
+        actions={list && (
           <div className="library-list-actions">
             {onShare && (
-              <button
-                type="button"
+              <ActionButton
                 disabled={controller.loading || libraryUnavailable}
                 onClick={onShare}
               >
                 <Share2 size={15} aria-hidden="true" />Share list
-              </button>
+              </ActionButton>
             )}
-            <button
-              type="button"
-              className="library-list-add"
+            <ActionButton
+              variant="primary"
               disabled={controller.loading || libraryUnavailable}
               onClick={() => controller.openEditor(list, "titles")}
             >
               <Plus size={15} aria-hidden="true" />Add titles
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
               disabled={controller.loading || libraryUnavailable}
               onClick={() => controller.openEditor(list)}
             >
               <Pencil size={15} aria-hidden="true" />Edit list
-            </button>
-            <button
-              type="button"
-              className="library-list-delete"
+            </ActionButton>
+            <ActionButton
+              variant="danger"
               disabled={controller.loading}
               aria-label="Delete this list"
               title="Delete list"
               onClick={controller.openDelete}
             >
               <Trash2 size={15} aria-hidden="true" />
-            </button>
+            </ActionButton>
           </div>
         )}
-      </div>
+      />
     </section>
   );
 }
@@ -136,7 +136,7 @@ export function LibraryListFeedback(
       {controller.listID !== null && controller.error && (
         <div className="error-banner" role="alert">
           <p>{controller.error}</p>
-          <button type="button" onClick={controller.refresh}>Retry list</button>
+          <ActionButton onClick={controller.refresh}>Retry list</ActionButton>
         </div>
       )}
       {controller.blocked && (controller.loading

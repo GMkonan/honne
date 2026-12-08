@@ -15,7 +15,7 @@ type appPreferences struct {
 var errInvalidStartPage = errors.New("choose Overview, Library, Monthly Log, or Activity as the start page")
 
 func defaultPreferences() appPreferences {
-	return appPreferences{StartPage: "overview"}
+	return appPreferences{StartPage: "library"}
 }
 
 func validStartPage(page string) bool {

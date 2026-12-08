@@ -351,6 +351,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for forbidden in ("compose up", "compose down", "gh release delete", "always()", "continue-on-error"):
             self.assertNotIn(forbidden, workflow)
 
+    def test_prerelease_uses_the_actions_installation_token_name_for_git_auth(self):
+        workflow = PRERELEASE_WORKFLOW.read_text()
+        for name in (
+            "Plan the prerelease without publication",
+            "Publish the same version after both images succeeded",
+        ):
+            with self.subTest(step=name):
+                block = workflow.split(f"- name: {name}\n", 1)[1].split("      - name:", 1)[0]
+                self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", block)
+                self.assertNotIn("GH_TOKEN:", block)
+
     def test_full_dependency_audit_is_ungated_and_stops_on_findings(self):
         name = "Audit release dependencies without exclusions"
         script = workflow_script(name, PRERELEASE_WORKFLOW)

@@ -1,0 +1,205 @@
+.page-container.library-page {
+  padding-block: var(--page-section-gap) var(--space-8);
+}
+.library-page > .library-section-nav {
+  margin-bottom: var(--page-section-gap);
+}
+.ui-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+.ui-page-heading-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.ui-page-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-page-title);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.ui-page-eyebrow {
+  margin-bottom: var(--space-3);
+  color: var(--blue);
+  font-size: var(--font-caption);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.ui-page-description {
+  max-width: 760px;
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--font-body);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ui-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--control-background);
+  font-size: var(--font-control);
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ui-button:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: var(--base);
+}
+.ui-button--primary {
+  border-color: var(--blue);
+  color: var(--crust);
+  background: var(--blue);
+}
+.ui-button--primary:hover:not(:disabled) {
+  color: var(--crust);
+  background: color-mix(in srgb, var(--blue) 86%, white);
+}
+.ui-button--danger {
+  color: var(--red);
+}
+.ui-button--danger:hover:not(:disabled) {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 8%, var(--mantle));
+}
+.ui-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.ui-button > svg,
+.ui-search svg {
+  flex-shrink: 0;
+}
+.ui-search {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding-inline: var(--space-4) var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  background: var(--control-background);
+}
+.ui-search:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 18%, transparent);
+}
+.ui-search > label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ui-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--control-height) - 2px);
+  padding: var(--space-3) 0;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  background: transparent;
+  font-size: var(--font-control);
+}
+.ui-search input::placeholder {
+  color: var(--muted);
+}
+.ui-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.ui-search > button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.ui-search > button:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.ui-select {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-control);
+}
+.ui-control-label {
+  font-size: var(--font-caption);
+}
+.ui-select-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ui-select select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  appearance: none;
+  padding: var(--space-3) 36px var(--space-3) var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--control-background);
+  font-size: var(--font-control);
+  cursor: pointer;
+}
+.ui-select select:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.ui-select-control > svg {
+  position: absolute;
+  right: var(--space-3);
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .ui-page-heading {
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+  .ui-page-heading-copy {
+    flex-basis: 100%;
+  }
+  .ui-page-actions {
+    width: 100%;
+  }
+}

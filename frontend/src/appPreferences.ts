@@ -7,6 +7,8 @@ export const startPageOptions = [
 
 export type StartPage = typeof startPageOptions[number]["value"];
 
+export const defaultStartPage: StartPage = "library";
+
 export interface AppPreferences {
   startPage: StartPage;
 }

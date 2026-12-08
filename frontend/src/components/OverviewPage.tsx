@@ -10,7 +10,7 @@ import type { GenreStatsMedia, StatisticsMediaType } from "../genreStats.ts";
 import { ConsumptionPanel } from "./ConsumptionPanel.tsx";
 import { FavoriteCover } from "./FavoriteCover.tsx";
 import { GenreStatsPanel } from "./GenreStatsPanel.tsx";
-import { LibrarySectionNav } from "./LibrarySectionNav.tsx";
+import { ActionLink, LibraryPage, PageHeading } from "./PageUI.tsx";
 
 interface OverviewMedia extends FavoriteCandidate, GenreStatsMedia {
   rating: number;
@@ -78,18 +78,20 @@ export function OverviewPage(
   ).slice(0, 8);
 
   return (
-    <main
-      className="page-container content overview-page"
-      tabIndex={-1}
+    <LibraryPage
+      active="overview"
+      className="overview-page"
       aria-labelledby="overview-title"
     >
-      <LibrarySectionNav active="overview" />
-      <header className="overview-heading">
-        <h2 id="overview-title">Overview</h2>
-        <a href="#library/list">
-          Open Library <ArrowRight size={15} aria-hidden="true" />
-        </a>
-      </header>
+      <PageHeading
+        id="overview-title"
+        title="Overview"
+        actions={
+          <ActionLink href="#library/list">
+            Open Library <ArrowRight size={15} aria-hidden="true" />
+          </ActionLink>
+        }
+      />
       {(error || notice) && (
         <p className="error-banner" role="alert">{error || notice}</p>
       )}
@@ -247,6 +249,6 @@ export function OverviewPage(
           />
         </div>
       </div>
-    </main>
+    </LibraryPage>
   );
 }

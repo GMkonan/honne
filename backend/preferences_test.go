@@ -24,6 +24,106 @@ func preferenceRequest(t *testing.T, a *app, page string, status int) []byte {
 	return validationSQLiteRequest(t, a, http.MethodPut, "/api/preferences", "application/json", body, status)
 }
 
+func TestPreferencesNewStoreDefaultsToLibrary(t *testing.T) {
+	s := validationSQLiteStore(t)
+	got := validationSQLiteRequest(t, &app{store: s}, http.MethodGet, "/api/preferences", "", nil, http.StatusOK)
+	var preferences appPreferences
+	if err := json.Unmarshal(got, &preferences); err != nil || preferences.StartPage != "library" {
+		t.Fatalf("new installation did not default to Library: %s, err=%v", got, err)
+	}
+	var sqlDefault string
+	if err := s.db.QueryRow("SELECT dflt_value FROM pragma_table_info('app_preferences') WHERE name = 'start_page'").Scan(&sqlDefault); err != nil || sqlDefault != "'library'" {
+		t.Fatalf("fresh SQLite default disagrees with the application: %q, err=%v", sqlDefault, err)
+	}
+}
+
+func TestPreferencesLegacyWithoutChoiceDefaultsToLibrary(t *testing.T) {
+	for version := 0; version <= persistedStoreVersion; version++ {
+		t.Run(fmt.Sprintf("json-%d", version), func(t *testing.T) {
+			directory := t.TempDir()
+			path := filepath.Join(directory, "legacy.json")
+			data := []byte(`[]`)
+			if version > 0 {
+				data = []byte(fmt.Sprintf(`{"version":%d,"items":[]}`, version))
+			}
+			if err := os.WriteFile(path, data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s, imported, err := openRuntimeStore(filepath.Join(directory, "library.db"), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if !imported || s.getPreferences().StartPage != "library" {
+				t.Fatalf("legacy JSON without a choice did not default to Library: imported=%v, preferences=%+v", imported, s.getPreferences())
+			}
+			original, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(original, data) {
+				t.Fatalf("import changed the legacy source: %v", err)
+			}
+		})
+	}
+}
+
+func TestPreferencesSavedChoicesSurviveUpgradeRestartAndRestore(t *testing.T) {
+	for _, page := range []string{"overview", "library", "monthly_log", "activity"} {
+		t.Run(page, func(t *testing.T) {
+			path, _ := createCommunitySchemaSixFixture(t)
+			db, err := openSQLiteDatabase(path, "rw")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec("UPDATE app_preferences SET start_page = ? WHERE singleton = 1", page); err != nil {
+				_ = db.Close()
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			s, err := newSQLiteStore(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if s.getPreferences().StartPage != page {
+				t.Fatalf("schema upgrade overwrote the saved %s choice", page)
+			}
+			backup, err := s.backupSnapshot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			reopened, err := newSQLiteStore(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer reopened.Close()
+			if reopened.getPreferences().StartPage != page {
+				t.Fatal("restart overwrote the saved choice")
+			}
+			restored := validationSQLiteStore(t)
+			application := &app{store: restored}
+			validationSQLiteRequest(t, application, http.MethodPost, "/api/backup/preview", "application/json", backup, http.StatusOK)
+			validationSQLiteRequest(t, application, http.MethodPost, "/api/backup/restore", "application/json", backup, http.StatusOK)
+			after, err := restored.backupSnapshot()
+			if err != nil || !bytes.Equal(after, backup) || restored.getPreferences().StartPage != page {
+				t.Fatalf("backup/restore changed saved %s preference or unrelated data: %v", page, err)
+			}
+			legacyJSON := filepath.Join(t.TempDir(), "saved.json")
+			data := []byte(fmt.Sprintf(`{"version":11,"items":[],"preferences":{"startPage":%q}}`, page))
+			if err := os.WriteFile(legacyJSON, data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			jsonStore, err := newStore(legacyJSON)
+			if err != nil || jsonStore.getPreferences().StartPage != page {
+				t.Fatalf("legacy JSON overwrote saved %s preference: %v", page, err)
+			}
+		})
+	}
+}
+
 func TestPreferencesPersistAcrossClientsRestartAndBackupRestore(t *testing.T) {
 	s := validationSQLiteStore(t)
 	a := &app{store: s}
@@ -38,7 +138,7 @@ func TestPreferencesPersistAcrossClientsRestartAndBackupRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.getPreferences() != defaultPreferences() {
-		t.Fatal("existing installation did not default to Overview")
+		t.Fatal("unconfigured installation did not default to Library")
 	}
 	for _, page := range []string{"library", "monthly_log", "activity", "overview", "library"} {
 		preferenceRequest(t, a, page, http.StatusOK)
@@ -207,6 +307,9 @@ func TestPreferencesSchemaFiveUpgradePreservesSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
+	if s.getPreferences().StartPage != "library" {
+		t.Fatal("schema five upgrade did not default the previously unconfigured start page to Library")
+	}
 	after, err := s.backupSnapshot()
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatalf("upgrade changed previous data or default: %v", err)
@@ -327,7 +430,7 @@ func TestPreferencesJSONCompatibilityAndValidation(t *testing.T) {
 	}
 	s, err := newStore(path)
 	if err != nil || s.getPreferences() != defaultPreferences() {
-		t.Fatalf("legacy JSON did not default to Overview: %v", err)
+		t.Fatalf("legacy JSON did not default to Library: %v", err)
 	}
 	if err := s.replacePreferences(appPreferences{StartPage: "library"}); err != nil {
 		t.Fatal(err)

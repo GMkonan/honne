@@ -1,18 +1,16 @@
-import { useRef, useState } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  List,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ArrowUpRight, BookOpen, List, Plus } from "lucide-react";
 import { personalListHash } from "../appNavigation.ts";
 import { type FavoriteCandidate, favoriteTypes } from "../favoritesModel.ts";
 import type { LibraryListsController } from "../useLibraryLists.ts";
 import { FavoriteCover } from "./FavoriteCover.tsx";
-import { LibrarySectionNav } from "./LibrarySectionNav.tsx";
+import {
+  ActionButton,
+  ActionLink,
+  LibraryPage,
+  PageHeading,
+  SearchField,
+} from "./PageUI.tsx";
 import "./PersonalLists.css";
 
 interface PersonalListsPageProps {
@@ -26,7 +24,6 @@ export function PersonalListsPage(
   { controller, items, libraryLoading, libraryError }: PersonalListsPageProps,
 ) {
   const [query, setQuery] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
   const byID = new Map(items.map((item) => [item.id, item]));
   const search = query.trim().toLocaleLowerCase();
   const matches = controller.lists.filter((list) =>
@@ -36,74 +33,54 @@ export function PersonalListsPage(
   const showEmpty = !controller.loading && !controller.error &&
     matches.length === 0;
 
-  function handleClearSearch() {
-    setQuery("");
-    searchRef.current?.focus();
-  }
-
   return (
-    <main className="page-container content personal-lists-page" tabIndex={-1}>
-      <LibrarySectionNav active="lists" />
+    <LibraryPage active="lists" className="personal-lists-page">
       <section className="personal-lists-index" aria-labelledby="lists-heading">
-        <header className="personal-lists-header">
-          <div>
-            <p className="personal-lists-eyebrow">Private collections</p>
-            <h1 id="lists-heading">Your lists</h1>
-            {(!controller.loading && !controller.error ||
-              controller.lists.length > 0) && (
-              <p className="personal-lists-summary">
-                {controller.lists.length}{" "}
-                {controller.lists.length === 1 ? "list" : "lists"} ·{" "}
-                {libraryLoading
-                  ? "Loading Library…"
-                  : libraryError && items.length === 0
-                  ? "Library unavailable"
-                  : `${items.length} Library titles`}
-              </p>
-            )}
-          </div>
-          <div className="personal-lists-actions">
-            <a href={personalListHash()}>
-              <BookOpen size={16} aria-hidden="true" />All titles
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </a>
-            <button
-              type="button"
-              className="personal-lists-primary"
-              disabled={controller.loading || libraryUnavailable}
-              onClick={() =>
-                controller.openEditor(null)}
-            >
-              <Plus size={16} aria-hidden="true" />New list
-            </button>
-          </div>
-        </header>
+        <PageHeading
+          id="lists-heading"
+          level={1}
+          title="Your lists"
+          eyebrow="Private collections"
+          description={(!controller.loading && !controller.error ||
+            controller.lists.length > 0) && (
+            <>
+              {controller.lists.length}{" "}
+              {controller.lists.length === 1 ? "list" : "lists"} ·{" "}
+              {libraryLoading
+                ? "Loading Library…"
+                : libraryError && items.length === 0
+                ? "Library unavailable"
+                : `${items.length} Library titles`}
+            </>
+          )}
+          actions={
+            <>
+              <ActionLink href={personalListHash()}>
+                <BookOpen size={16} aria-hidden="true" />All titles
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </ActionLink>
+              <ActionButton
+                variant="primary"
+                disabled={controller.loading || libraryUnavailable}
+                onClick={() => controller.openEditor(null)}
+              >
+                <Plus size={16} aria-hidden="true" />New list
+              </ActionButton>
+            </>
+          }
+        />
         <div
-          className="personal-lists-search"
+          className="personal-lists-search-region"
           role="search"
           aria-label="Personal lists"
         >
-          <label>
-            <span className="sr-only">Find a list</span>
-            <Search size={18} aria-hidden="true" />
-            <input
-              ref={searchRef}
-              type="search"
-              placeholder="Search lists by name or description…"
-              value={query}
-              onChange={(event) =>
-                setQuery(event.target.value)}
-            />
-          </label>
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={handleClearSearch}
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          )}
+          <SearchField
+            label="Find a list"
+            placeholder="Search lists by name or description…"
+            value={query}
+            onChange={setQuery}
+            onClear={() => setQuery("")}
+          />
         </div>
         {controller.notice && <p role="status">{controller.notice}</p>}
         {libraryError && (
@@ -120,9 +97,9 @@ export function PersonalListsPage(
         {controller.error && (
           <div className="error-banner" role="alert">
             <p>{controller.error}</p>
-            <button type="button" onClick={controller.refresh}>
+            <ActionButton onClick={controller.refresh}>
               Retry lists
-            </button>
+            </ActionButton>
           </div>
         )}
         <p className="personal-lists-result-count" role="status">
@@ -144,9 +121,7 @@ export function PersonalListsPage(
             });
             const formats = [
               ...new Set(previews.map((item) =>
-                favoriteTypes.find((type) =>
-                  type.value === item.type
-                )?.label ||
+                favoriteTypes.find((type) => type.value === item.type)?.label ||
                 item.type
               )),
             ];
@@ -212,16 +187,16 @@ export function PersonalListsPage(
                 ? "Try another name or description, or clear your search."
                 : "Create a list and bring a few titles from your Library together."}
             </p>
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               disabled={libraryUnavailable}
               onClick={() => controller.openEditor(null)}
             >
               <Plus size={16} aria-hidden="true" />New list
-            </button>
+            </ActionButton>
           </div>
         )}
       </section>
-    </main>
+    </LibraryPage>
   );
 }

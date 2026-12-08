@@ -78,7 +78,7 @@ jobs:
         id: plan
         if: vars.HONNE_PRERELEASES_ENABLED == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HONNE_PRERELEASES_ENABLED: ${{ vars.HONNE_PRERELEASES_ENABLED }}
         run: node .github/release/run.mjs plan
       - name: Create version-pinned prerelease assets
@@ -137,7 +137,7 @@ jobs:
       - name: Publish the same version after both images succeeded
         if: steps.plan.outputs.release == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_TAG: ${{ steps.plan.outputs.tag }}
           HONNE_PRERELEASES_ENABLED: ${{ vars.HONNE_PRERELEASES_ENABLED }}
         run: node .github/release/run.mjs publish

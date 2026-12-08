@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { type AppView, replaceInitialRoute } from "./appNavigation.ts";
+import { defaultStartPage } from "./appPreferences.ts";
 import { loadPreferences } from "./services/preferences.ts";
 
 export function useStartPage(
@@ -21,9 +22,9 @@ export function useStartPage(
         ? caught.message
         : "Could not load the start page.";
       onError(
-        `Could not load your start page. Showing Overview. ${message}`,
+        `Could not load your start page. Showing Library. ${message}`,
       );
-      onResolved("overview");
+      if (replaceInitialRoute(defaultStartPage)) onResolved(defaultStartPage);
     });
     return () => controller.abort();
   }, [view, onResolved, onError]);

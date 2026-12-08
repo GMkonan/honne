@@ -39,7 +39,7 @@ CREATE TABLE top_nine (
 );
 CREATE TABLE app_preferences (
   singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-  start_page TEXT NOT NULL DEFAULT 'overview' CHECK (start_page IN ('overview', 'library', 'monthly_log', 'activity'))
+  start_page TEXT NOT NULL DEFAULT 'library' CHECK (start_page IN ('overview', 'library', 'monthly_log', 'activity'))
 );
 -- Private operational state, including credentials and pending publication work.
 -- Portable JSON exports redact and disarm this payload.
